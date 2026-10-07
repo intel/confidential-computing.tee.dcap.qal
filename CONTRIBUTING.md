@@ -2,7 +2,7 @@
 
 ## Issues
 
-GitHub Issues tracks Intel(R) Software Guard Extensions Data Center Attestation Primitives (Intel(R) SGX DCAP) design and development issues, bugs, and feature requests.
+GitHub Issues tracks Intel&reg; DCAP Quote Appraisal Library (Intel&reg; DCAP QAL) design and development issues, bugs, and feature requests.
 For usage, installation, or other requests for help, please use the [01.org](https://01.org/intel-software-guard-extensions/forum/forum) forum instead. 
 
 When reporting a bug, please provide the following information, where applicable:
@@ -24,7 +24,7 @@ We accept contributions as pull requests on GitHub. More detailed guidelines wil
 
 ### License
 
-SGXDataCenterAttestationPrimitives is licensed under the terms in [LICENSE](License.txt). By contributing to the project, you agree to the license and copyright terms therein and release your contribution under these terms.
+Intel(R) DCAP Quote Appraisal Library is licensed under the terms in [LICENSE](License.txt). By contributing to the project, you agree to the license and copyright terms therein and release your contribution under these terms.
 
 ### Sign your work
 

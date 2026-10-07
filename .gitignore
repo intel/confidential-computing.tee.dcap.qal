@@ -28,17 +28,8 @@ static_out/
 .config_*
 
 #Downloaded prebuilts
-prebuilt/
-prebuilt_dcap_*.tar.gz
-SHA256SUM_prebuilt_dcap_*.cfg
 
 # Built executables
-tools/PCKRetrievalTool/PCKIDRetrievalTool
-QuoteGeneration/quote_wrapper/qgs/qgs
-QuoteGeneration/quote_wrapper/qgs/test_client
-QuoteGeneration/quote_wrapper/servtd_attest/linux/test_app
-QuoteGeneration/quote_wrapper/servtd_attest/linux/test_app_static
-QuoteVerification/appraisal/tee_appraisal_tool/tee_appraisal_tool
 
 #CMake outputs
 CMakeCache.txt
@@ -53,7 +44,6 @@ Testing/
 _deps/
 cmake-build/
 
-#/QuoteGeneration/build/
 **/Debug/
 **/Release/
 
@@ -61,7 +51,6 @@ cmake-build/
 **/installer/**/common/*/output/
 
 **/installer/**/common/*/gen_source.py
-!QuoteGeneration/installer/linux/common/gen_source/gen_source.py
 
 **/installer/**/deb/**/*.deb
 **/installer/**/deb/**/*.ddeb
@@ -85,7 +74,6 @@ compile_commands.json
 .vs
 
 #downloaded external dependencies
-QuoteVerification/sgxssl
 
 #IDE files
 .idea/

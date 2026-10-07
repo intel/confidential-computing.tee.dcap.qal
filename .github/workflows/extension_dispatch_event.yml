@@ -10,7 +10,7 @@ on:
   create:
   merge_group:
     types: [checks_requested]
-  pull_request_target:  # Caution: This workflow may run on PRs from forks (with access to this repo's secrets). Do not add steps which may checkout & execute untrusted code.
+  pull_request_target:  # Caution: This will trigger this from across forks, with access to this repo secrets.
     types: [ opened, reopened, edited, auto_merge_enabled, synchronize, converted_to_draft, locked, unlocked, ready_for_review, review_requested, review_request_removed, auto_merge_disabled, labeled, unlabeled ]
     branches:
       - '**'
