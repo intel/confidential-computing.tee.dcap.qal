@@ -17,7 +17,7 @@
 #include "qal_common.h"
 #include "opa_wasm.h"
 #include "ec_key.h"
-#include "wasm_buf.h"
+#include "opa_engine/wasm_buf.h"
 #include "wrapped_sgx_dcap_qal.h"
 
 std::map<int, std::string> g_builtins;

@@ -1,92 +1,145 @@
 #
-# Copyright(c) 2011-2025 Intel Corporation
+# Copyright(c) 2026 Intel Corporation
 #
 # SPDX-License-Identifier: BSD-3-Clause
 #
 
-CUR_MKFILE:= $(lastword $(MAKEFILE_LIST))
-TOPDIR := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+QAL_ROOT      := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
+EXTERNAL_DIR  ?= $(QAL_ROOT)/external
+OUTDIR        ?= $(QAL_ROOT)/build
+SGX_SDK       ?= /opt/intel/sgxsdk
 
-include $(TOPDIR)/QuoteGeneration/version.mk
+CXX           ?= g++
+AR            ?= ar
 
-.PHONY: all clean rebuild ThirdParty QuoteGeneration QuoteVerification \
-        PCKCertSelection PCKRetrievalTool SGXPlatformRegistration \
-        PckClientTool WinPle WinPleIntel PoeTools SampleCode
-
-ifeq ($(BUILD_SAMPLECODE), 1)
-all: QuoteGeneration QuoteVerification PCKCertSelection PCKRetrievalTool SGXPlatformRegistration PckClientTool WinPle WinPleIntel ThirdParty SampleCode PoeTools
+# Mirrors ae/qae: DEBUG=1 implies SGX_DEBUG=1, and the mode changes only the
+# optimisation/debug-info pair.
+ifeq ($(DEBUG),1)
+    SGX_DEBUG = 1
+endif
+ifeq ($(SGX_DEBUG),1)
+    QAL_OPT := -O0 -g
 else
-all: QuoteGeneration QuoteVerification PCKCertSelection PCKRetrievalTool SGXPlatformRegistration PckClientTool WinPle WinPleIntel ThirdParty PoeTools
+    QAL_OPT := -O2
 endif
 
-ThirdParty:
-	+$(MAKE) -C external
+QAL_INCLUDES := -I$(QAL_ROOT)/include \
+                -I$(QAL_ROOT)/common \
+                -I$(QAL_ROOT)/qal_core \
+                -I$(QAL_ROOT)/qal_token \
+                -isystem$(EXTERNAL_DIR)/rapidjson/include \
+                -isystem$(EXTERNAL_DIR)/jwt-cpp/include \
+                -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/iwasm/include \
+                -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/shared/utils \
+                -isystem$(SGX_SDK)/include
 
-QuoteGeneration: QuoteVerification
-	+$(MAKE) -C QuoteGeneration
+# Kept in step with the consumer's set so a standalone build is no less strict.
+QAL_WARN     := -Wall -Wextra -Winit-self -Wpointer-arith -Wreturn-type -Waddress \
+                -Wsequence-point -Wformat-security -Wfloat-equal -Wundef -Wshadow \
+                -Wcast-align -Wcast-qual -Wconversion -Wmissing-include-dirs \
+                -Wredundant-decls -Wnon-virtual-dtor
 
-QuoteVerification:
-	+$(MAKE) -C QuoteVerification
+QAL_CXXFLAGS ?= $(QAL_OPT) -fPIC -std=c++14 -DPICOJSON_USE_LOCALE=0 -DSGX_JWT \
+                $(QAL_WARN) $(QAL_INCLUDES)
 
-PCKCertSelection:
-	+$(MAKE) -C tools/PCKCertSelection
+QAL_COMMON_SRCS := $(QAL_ROOT)/common/ec_key.cpp $(QAL_ROOT)/common/qal_trace.cpp
+QAL_COMMON_OBJS := $(addprefix $(OUTDIR)/,$(notdir $(QAL_COMMON_SRCS:.cpp=.o)))
 
-PCKRetrievalTool: QuoteGeneration
-	+$(MAKE) -C tools/PCKRetrievalTool
+QAL_CORE_OBJS  := $(addprefix $(OUTDIR)/,opa_wasm.o opa_helper.o opa_builtins.o)
+QAL_TOKEN_OBJS := $(addprefix $(OUTDIR)/,qal_json.o qal_auth.o)
 
-SGXPlatformRegistration: ThirdParty
-	+$(MAKE) -C tools/SGXPlatformRegistration
+UNTRUSTED_LIB := $(OUTDIR)/libqal_untrusted.a
 
-PckClientTool:
-	+$(MAKE) -C tools/PcsClientTool
+# Enclave build: same sources, SGX tlibc/libc++ headers and BUILD_QAE.
+TRUSTED_OUTDIR := $(OUTDIR)/trusted
+TRUSTED_LIB    := $(TRUSTED_OUTDIR)/libqal_trusted.a
+SGX_SSL_DIR   ?= $(EXTERNAL_DIR)/sgxssl/Linux/package
 
-PoeTools: ThirdParty
-	+$(MAKE) -C tools/PoeTools POE_VERSION=$(DCAP_VER)
+TRUSTED_INCLUDES := -I$(QAL_ROOT)/include -I$(QAL_ROOT)/common \
+                    -I$(QAL_ROOT)/qal_core -I$(QAL_ROOT)/qal_token \
+                    -isystem$(EXTERNAL_DIR)/rapidjson/include \
+                    -isystem$(EXTERNAL_DIR)/jwt-cpp/include \
+                    -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/iwasm/include \
+                    -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/shared/utils \
+                    -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/shared/platform/linux-sgx \
+                    -isystem$(SGX_SSL_DIR)/include \
+                    -I$(SGX_SDK)/include -I$(SGX_SDK)/include/tlibc -I$(SGX_SDK)/include/libcxx
 
-.PHONY: PoeTools_deb PoeTools_rpm
-PoeTools_deb:
-	+$(MAKE) -C tools/PoeTools deb POE_VERSION=$(DCAP_VER)
+TRUSTED_CXXFLAGS ?= -nostdinc++ -fstack-protector-strong -ffreestanding -fvisibility=hidden \
+                    -fpie -ffunction-sections -fdata-sections $(QAL_OPT) -std=c++11 \
+                    -DPICOJSON_USE_LOCALE=0 -DBUILD_QAE -DSGX_JWT \
+                    $(QAL_WARN) $(TRUSTED_INCLUDES)
 
-PoeTools_rpm:
-	+$(MAKE) -C tools/PoeTools rpm POE_VERSION=$(DCAP_VER)
+# qal_trace.cpp is untrusted-only: the enclave build compiles the trace macros away.
+TRUSTED_COMMON_OBJS := $(addprefix $(TRUSTED_OUTDIR)/,ec_key.o)
+TRUSTED_CORE_OBJS   := $(addprefix $(TRUSTED_OUTDIR)/,opa_wasm.o opa_helper.o opa_builtins.o)
+TRUSTED_TOKEN_OBJS  := $(addprefix $(TRUSTED_OUTDIR)/,qal_json.o qal_auth.o)
 
-WinPle:
-	+$(MAKE) -C driver/win/PLE
+.PHONY: all untrusted trusted prepare check-sgx-sdk clean
+all: untrusted
 
-WinPleIntel: WinPle
-	+$(MAKE) -C driver/win/PLE INTEL_SIGNED=1
+untrusted: $(UNTRUSTED_LIB)
 
-SampleCode: QuoteGeneration
-	export DCAP_LINUX_BUILD_DIR=$(TOPDIR)/QuoteGeneration/build/linux/ && $(MAKE) -C SampleCode/QuoteGenerationSample/
-	export DCAP_LINUX_BUILD_DIR=$(TOPDIR)/QuoteGeneration/build/linux/ && $(MAKE) -C SampleCode/QuoteVerificationSample/
+trusted: check-sgx-sdk prepare $(TRUSTED_LIB)
+
+# jwt-cpp needs the SGX_JWT patch: the enclave libc has no std::chrono.
+JWT_CPP_DIR    := $(EXTERNAL_DIR)/jwt-cpp
+RAPIDJSON_CHECK_DIR ?= $(EXTERNAL_DIR)/rapidjson
+SGXSSL_HEADER  := $(SGX_SSL_DIR)/include/openssl/opensslconf.h
+
+# Only the trusted flavour needs the SDK; say so before the compiler does.
+check-sgx-sdk:
+	@test -d $(SGX_SDK)/include/tlibc || { \
+	  echo "error: Intel(R) SGX SDK not found at SGX_SDK=$(SGX_SDK)"; \
+	  echo "       install it, or point SGX_SDK at an existing installation"; \
+	  exit 1; }
+
+prepare:
+ifeq ($(shell grep -c SGX_JWT $(JWT_CPP_DIR)/include/jwt-cpp/jwt.h 2>/dev/null),0)
+	cd $(JWT_CPP_DIR) && patch -p1 < $(EXTERNAL_DIR)/0001-Add-a-macro-to-disable-time-support-in-jwt-for-SGX.patch
+endif
+	@test -f $(SGXSSL_HEADER) || $(EXTERNAL_DIR)/prepare_sgxssl.sh
+
+# RapidJSON is vendored from the DCAP QVL tree; fail loudly if the trees drift.
+.PHONY: check-rapidjson
+check-rapidjson:
+	@$(EXTERNAL_DIR)/check_rapidjson.sh $(RAPIDJSON_CHECK_DIR)
+
+$(TRUSTED_LIB): $(TRUSTED_COMMON_OBJS) $(TRUSTED_CORE_OBJS) $(TRUSTED_TOKEN_OBJS)
+	$(AR) rcs $@ $^
+
+$(TRUSTED_OUTDIR):
+	mkdir -p $(TRUSTED_OUTDIR)
+
+$(TRUSTED_COMMON_OBJS): | $(TRUSTED_OUTDIR)
+$(TRUSTED_OUTDIR)/%.o: $(QAL_ROOT)/common/%.cpp | $(TRUSTED_OUTDIR)
+	$(CXX) $(TRUSTED_CXXFLAGS) -c $< -o $@
+
+$(TRUSTED_CORE_OBJS): | $(TRUSTED_OUTDIR)
+	$(MAKE) -f $(QAL_ROOT)/qal_core/Makefile qal_core \
+	        QAL_CORE_OUTDIR=$(TRUSTED_OUTDIR) QAL_CORE_CXXFLAGS='$(TRUSTED_CXXFLAGS)' CXX='$(CXX)'
+
+$(TRUSTED_TOKEN_OBJS): | $(TRUSTED_OUTDIR)
+	$(MAKE) -f $(QAL_ROOT)/qal_token/Makefile qal_token \
+	        QAL_TOKEN_OUTDIR=$(TRUSTED_OUTDIR) QAL_TOKEN_CXXFLAGS='$(TRUSTED_CXXFLAGS)' CXX='$(CXX)'
+
+$(UNTRUSTED_LIB): $(QAL_COMMON_OBJS) $(QAL_CORE_OBJS) $(QAL_TOKEN_OBJS)
+	$(AR) rcs $@ $^
+
+$(OUTDIR):
+	mkdir -p $(OUTDIR)
+
+$(QAL_COMMON_OBJS): | $(OUTDIR)
+$(OUTDIR)/%.o: $(QAL_ROOT)/common/%.cpp | $(OUTDIR)
+	$(CXX) $(QAL_CXXFLAGS) -c $< -o $@
+
+$(QAL_CORE_OBJS): | $(OUTDIR)
+	$(MAKE) -f $(QAL_ROOT)/qal_core/Makefile qal_core \
+	        QAL_CORE_OUTDIR=$(OUTDIR) QAL_CORE_CXXFLAGS='$(QAL_CXXFLAGS)' CXX='$(CXX)'
+
+$(QAL_TOKEN_OBJS): | $(OUTDIR)
+	$(MAKE) -f $(QAL_ROOT)/qal_token/Makefile qal_token \
+	        QAL_TOKEN_OUTDIR=$(OUTDIR) QAL_TOKEN_CXXFLAGS='$(QAL_CXXFLAGS)' CXX='$(CXX)'
 
 clean:
-	+$(MAKE) -C external clean
-	+$(MAKE) -C QuoteGeneration clean
-	+$(MAKE) -C QuoteVerification clean
-	+$(MAKE) -C tools/PCKCertSelection clean
-	+$(MAKE) -C tools/PCKRetrievalTool clean
-	+$(MAKE) -C tools/SGXPlatformRegistration clean
-	+$(MAKE) -C tools/PcsClientTool clean
-	+$(MAKE) -C tools/PoeTools clean
-	+$(MAKE) -C driver/win/PLE clean
-	+$(MAKE) -C driver/win/PLE INTEL_SIGNED=1 clean
-
-rebuild:
-	+$(MAKE) -f $(CUR_MKFILE) clean
-	+$(MAKE) -f $(CUR_MKFILE) all
-
-# Repo-wide `test` and `coverage`. Included down here, not next to version.mk:
-# the file defines a `coverage` target, which would become the default goal.
-include $(TOPDIR)/coverage-report.mk
-
-# `all` also drives the Windows drivers and the rpm/deb packaging, neither of
-# which has anything to do with the measurement.
-COV_GOALS := QuoteGeneration QuoteVerification PCKCertSelection PCKRetrievalTool SGXPlatformRegistration
-
-# Spelled out here rather than in the include: CI greps this file for the target.
-.PHONY: test
-test:
-# Discovery reads the git index, so a tree without one would pass silently.
-	@test -n "$(UT_DIRS)" || { echo "no directory declares a 'test' target"; exit 1; }
-	@set -e; for d in $(UT_DIRS); do echo "=== test: $$d"; $(MAKE) -C $$d test; done
+	rm -rf $(OUTDIR)
