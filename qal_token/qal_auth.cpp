@@ -37,6 +37,16 @@
 #include <openssl/sha.h>
 #include <map>
 
+// The policy script reports a QVL report that matched no policy as {"appraisal_result": -1} without "policy".
+static bool is_unmatched_report_entry(const rapidjson::Value &entry)
+{
+    return entry.IsObject() &&
+           entry.HasMember("policy") == false &&
+           entry.HasMember("appraisal_result") &&
+           entry["appraisal_result"].IsInt() &&
+           entry["appraisal_result"].GetInt() == -1;
+}
+
 static quote3_error_t authenticate_one_policy(rapidjson::Value &report_array,
                                               const uint8_t *policy,
                                               std::map<std::string, auth_info_t> &result_map)
@@ -105,6 +115,10 @@ static quote3_error_t authenticate_one_policy(rapidjson::Value &report_array,
         uint32_t j = 0;
         for (; j < report_array.Size(); j++)
         {
+            if (is_unmatched_report_entry(report_array[j]))
+            {
+                continue;
+            }
             if (report_array[j].IsObject() == false ||
                 report_array[j].HasMember("policy") == false ||
                 report_array[j]["policy"].IsObject() == false ||
@@ -296,6 +310,10 @@ quote3_error_t authenticate_appraisal_result_internal(const uint8_t *p_quote,
     // Handle default policies
     for (uint32_t i = 0; i < report_array.Size(); i++)
     {
+        if (is_unmatched_report_entry(report_array[i]))
+        {
+            continue;
+        }
         if (report_array[i].IsObject() == false ||
             report_array[i].HasMember("policy") == false ||
             report_array[i]["policy"].IsObject() == false ||
@@ -311,15 +329,15 @@ quote3_error_t authenticate_appraisal_result_internal(const uint8_t *p_quote,
         std::string class_id_r = report_array[i]["policy"]["environment"]["class_id"].GetString();
         std::string description = report_array[i]["policy"]["environment"]["description"].GetString();
         std::string sig_r = "";
-        if (report_array[i].HasMember("signature") == true &&
-            report_array[i]["signature"].IsString() == true)
+        if (report_array[i]["policy"].HasMember("signature") == true &&
+            report_array[i]["policy"]["signature"].IsString() == true)
         {
-            sig_r = report_array[i]["signature"].GetString();
+            sig_r = report_array[i]["policy"]["signature"].GetString();
         }
         std::string jwk_r = "";
-        if (report_array[i].HasMember("signing_key") == true)
+        if (report_array[i]["policy"].HasMember("signing_key") == true)
         {
-            rapidjson::Value &tmp_key = report_array[i]["signing_key"];
+            rapidjson::Value &tmp_key = report_array[i]["policy"]["signing_key"];
             rapidjson::StringBuffer buffer;
             rapidjson::Writer<rapidjson::StringBuffer, rapidjson::Document::EncodingType, rapidjson::ASCII<>> writer(buffer);
             tmp_key.Accept(writer);
@@ -453,6 +471,10 @@ quote3_error_t authenticate_policy_owner_internal(const uint8_t *p_quote,
     internal_result_t auth_res = NO_SIGN_KEY_IN_RESULT;
     for (uint32_t i = 0; i < report_array.Size(); i++)
     {
+        if (is_unmatched_report_entry(report_array[i]))
+        {
+            continue;
+        }
         if(report_array[i].IsObject() == false || report_array[i].HasMember("policy") == false)
         {
             return TEE_ERROR_INVALID_PARAMETER;
