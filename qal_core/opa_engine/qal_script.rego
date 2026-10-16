@@ -280,7 +280,7 @@ appraisal_result contains appraisal_output if {
 
 	appraisal_output := {
 		"appraisal_result": appraise_ret,
-		"report": {"environment": item.report.environment, "measurement": item.report.measurement},
+		"report": {"environment": item.environment, "measurement": item.measurement},
 	}
 }
 
@@ -436,7 +436,7 @@ earliest_accepted_tcb_level_date_tag_ok(bundle) if {
 default accepted_tcb_level_date_tag_ok(_) := false
 
 accepted_tcb_level_date_tag_ok(bundle) if {
-	not bundle.policy.sgx_platform.reference.min_tcb_level_date
+	not bundle.policy.reference.min_tcb_level_date
 }
 
 accepted_tcb_level_date_tag_ok(bundle) if {
@@ -482,7 +482,7 @@ platform_provider_id_ok(bundle) if {
 
 # Appraise sgx_type - all required_sgx_type in policy should not be missing
 # sgx_type has swtiched from string to integer (0, 1, 2)
-# Suppose sgx_type in QVL output should be one of 0, 1, 2
+# Suppose sgx_types in QVL output should be one of 0, 1, 2
 default sgx_types_ok(_) := false
 
 sgx_types_ok(bundle) if {
@@ -491,14 +491,14 @@ sgx_types_ok(bundle) if {
 
 sgx_types_ok(bundle) if {
 	is_array(bundle.policy.reference.accepted_sgx_types)
-	is_number(bundle.report.measurement.sgx_type)
-	bundle.report.measurement.sgx_type in bundle.policy.reference.accepted_sgx_types
+	is_number(bundle.report.measurement.sgx_types)
+	bundle.report.measurement.sgx_types in bundle.policy.reference.accepted_sgx_types
 }
 
 sgx_types_ok(bundle) if {
 	is_number(bundle.policy.reference.accepted_sgx_types)
-	is_number(bundle.report.measurement.sgx_type)
-	bundle.report.measurement.sgx_type == bundle.policy.reference.accepted_sgx_types
+	is_number(bundle.report.measurement.sgx_types)
+	bundle.report.measurement.sgx_types == bundle.policy.reference.accepted_sgx_types
 }
 
 # Appraise dynamic_platform, only fail in below situation
@@ -517,7 +517,7 @@ dynamic_platform_fail(bundle) if {
 }
 
 # Appraise cached_keys, only fail in below situation
-# policy 'allow_cached_keys = false' AND report 'cached_keys = true'
+# policy 'allow_cached_keys = false' AND report 'is_cached_keys_policy = true'
 default cached_keys_ok(_) := false
 
 cached_keys_ok(bundle) if {
@@ -527,12 +527,12 @@ cached_keys_ok(bundle) if {
 default cached_keys_fail(_) := false
 
 cached_keys_fail(bundle) if {
-	bundle.report.measurement.cached_keys
+	bundle.report.measurement.is_cached_keys_policy
 	bundle.policy.reference.allow_cached_keys == false
 }
 
 # Appraise smt_enabled, only fail in below situation
-# policy 'allow_smt_enabled = false' AND report 'smt_enabled = true'
+# policy 'allow_smt_enabled = false' AND report 'is_smt_enabled = true'
 default smt_enabled_ok(_) := false
 
 smt_enabled_ok(bundle) if {
@@ -542,7 +542,7 @@ smt_enabled_ok(bundle) if {
 default smt_enabled_fail(_) := false
 
 smt_enabled_fail(bundle) if {
-	bundle.report.measurement.smt_enabled
+	bundle.report.measurement.is_smt_enabled
 	bundle.policy.reference.allow_smt_enabled == false
 }
 
