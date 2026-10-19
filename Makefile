@@ -75,12 +75,15 @@ TRUSTED_COMMON_OBJS := $(addprefix $(TRUSTED_OUTDIR)/,ec_key.o)
 TRUSTED_CORE_OBJS   := $(addprefix $(TRUSTED_OUTDIR)/,opa_wasm.o opa_helper.o opa_builtins.o)
 TRUSTED_TOKEN_OBJS  := $(addprefix $(TRUSTED_OUTDIR)/,qal_json.o qal_auth.o)
 
-.PHONY: all untrusted trusted prepare check-sgx-sdk clean
+.PHONY: all untrusted trusted test prepare check-sgx-sdk clean
 all: untrusted
 
 untrusted: $(UNTRUSTED_LIB)
 
 trusted: check-sgx-sdk prepare $(TRUSTED_LIB)
+
+test:
+	$(MAKE) -C $(QAL_ROOT)/common/test run
 
 # jwt-cpp needs the SGX_JWT patch: the enclave libc has no std::chrono.
 JWT_CPP_DIR    := $(EXTERNAL_DIR)/jwt-cpp
@@ -143,3 +146,4 @@ $(QAL_TOKEN_OBJS): | $(OUTDIR)
 
 clean:
 	rm -rf $(OUTDIR)
+	$(MAKE) -C $(QAL_ROOT)/common/test clean
