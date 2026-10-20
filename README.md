@@ -35,11 +35,12 @@ Layout
 -------
 | Directory | Contents |
 | --- | --- |
-| `qal_core/` | OPA/WebAssembly evaluation layer (policy execution) |
+| [`qal_core/`](qal_core/README.md) | OPA/WebAssembly evaluation layer (policy execution) |
 | `qal_core/opa_engine/` | `qal_script.rego` and `wasm_buf.h`, the WebAssembly module it compiles to |
-| `qal_token/` | JWT layer: appraisal input assembly, result token authentication |
-| `common/` | Shared helpers: EC key handling, diagnostics |
-| `include/` | Public headers |
+| [`qal_token/`](qal_token/README.md) | JWT layer: appraisal input assembly, result token authentication |
+| [`common/`](common/README.md) | Shared helpers: EC key handling, diagnostics |
+| [`include/`](include/README.md) | Public headers |
+| [`external/`](external/README.md) | Third-party dependencies: submodules plus vendored RapidJSON |
 
 Dependencies
 -------
