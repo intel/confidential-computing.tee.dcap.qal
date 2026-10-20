@@ -77,7 +77,9 @@ check changes against the
 ## Repository layout
 
 - `include/` — the public C interface (`sgx_dcap_qal.h`) plus the
-  `wrapped_sgx_dcap_qal.h` compatibility proxy.
+  `wrapped_sgx_dcap_qal.h` compatibility proxy. DCAP exports exactly these names
+  from `libsgx_dcap_qal.so`, so a change here is a change to its build and should
+  arrive with a linked pull request there — flag its absence.
 - `common/` — shared support code: `ec_key` (key handling), `qal_trace` (host‑only
   tracing), `qal_common.h`; unit tests under `common/test/`.
 - `qal_core/` — the policy evaluation engine: WebAssembly runtime glue (`opa_wasm`),
@@ -93,20 +95,13 @@ check changes against the
 ```bash
 make                       # untrusted (default): build/libqal_untrusted.a
 make trusted               # enclave flavor: needs SGX_SDK, runs `prepare` first
-make -C common/test run    # unit tests
+make test                  # unit tests
 make check-rapidjson       # verify the vendored RapidJSON has not drifted
 ```
 
-The makefiles comment their own non‑obvious choices; three of those have review
-implications worth repeating here:
-
-- A `jwt-cpp` bump has to be checked against
-  `external/0001-Add-a-macro-to-disable-time-support-in-jwt-for-SGX.patch`, which
-  `prepare` applies before the enclave build.
-- RapidJSON is vendored rather than pinned as a submodule, and
-  `external/check_rapidjson.sh` guards it — don't work around a drift failure.
-- `common/test/Makefile` falls back to the host tree when this repository is built
-  as a submodule; keep that fallback working.
+Build conventions, and the choices in the makefiles that are deliberate rather
+than accidental, are in
+[build.instructions.md](instructions/build.instructions.md).
 
 ## Contribution conventions
 
