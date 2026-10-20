@@ -26,7 +26,6 @@
  */
 
 #include "qal_auth.h"
-#include "sgx_tcrypto.h"
 #include "qal_json.h"
 #include "rapidjson/document.h"
 #include "rapidjson/writer.h"
@@ -200,7 +199,7 @@ static quote3_error_t authenticate_one_policy(rapidjson::Value &report_array,
 
 static quote3_error_t verify_appraisal_result_quote_hash(rapidjson::Document &result_doc, const uint8_t *p_quote, uint32_t quote_size)
 {
-    sgx_sha384_hash_t hash;
+    uint8_t hash[SHA384_DIGEST_LENGTH];
 
     if (result_doc[0]["result"][0].HasMember("quote_hash") == false)
     {
