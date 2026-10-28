@@ -63,23 +63,22 @@ History from before the extraction is reachable through the `ref_DCAP_*` tags.
 token is emitted with `algorithm::none`; inside the QAE the engine generates a fresh
 P‑384 key pair per appraisal and embeds the public half in the token header
 (`qal_core/opa_wasm.cpp`, in `OPAEvaluateEngine::start_eval`). The key is ephemeral
-and unanchored, so the signature carries integrity and nothing more. `sgx_dcap_qal.h`
-directs the caller to verify the QAE report and QAE identity through the Intel TVL
-library instead — that report is produced on the DCAP side, not here. Review changes
-in this area with that in mind.
+and unanchored, so the signature carries integrity and nothing more. DCAP's
+`sgx_dcap_qal.h` directs the caller to verify the QAE report and QAE identity
+through the Intel TVL library instead — that report is produced on the DCAP side,
+not here. Review changes in this area with that in mind.
 
-`include/sgx_dcap_qal.h` declares the names DCAP exports from `libsgx_dcap_qal.so`
-(its `sgx_dcap_qal.lds`), but the entry points are implemented on the DCAP side and
-dispatch into this engine. The behaviour behind them is almost entirely here, so
-check changes against the
+The appraisal API (`sgx_dcap_qal.h`, exported from `libsgx_dcap_qal.so`) is
+declared and implemented on the DCAP side and dispatches into this engine. The
+behaviour behind it is almost entirely here, so check changes against the
 [Appraisal Engine Developer Guide](https://download.01.org/intel-sgx/latest/dcap-latest/linux/docs/Intel_DCAP_Appraisal_Engine_Developer_Guide_for_Linux.pdf).
 
 ## Repository layout
 
-- `include/` — the public C interface (`sgx_dcap_qal.h`) plus the
-  `wrapped_sgx_dcap_qal.h` compatibility proxy. DCAP exports exactly these names
-  from `libsgx_dcap_qal.so`, so a change here is a change to its build and should
-  arrive with a linked pull request there — flag its absence.
+- `include/` — QAL's public headers. The engine takes the shared appraisal types
+  from the SGX SDK's `<sgx_dcap_qal_types.h>`. DCAP builds against this
+  directory, so a change here is a change to its build and should arrive with a
+  linked pull request there — flag its absence.
 - `common/` — shared support code: `ec_key` (key handling), `qal_trace` (host‑only
   tracing), `qal_common.h`; unit tests under `common/test/`.
 - `qal_core/` — the policy evaluation engine: WebAssembly runtime glue (`opa_wasm`),

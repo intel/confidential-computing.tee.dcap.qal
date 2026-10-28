@@ -97,14 +97,12 @@ an unchanged one as evidence that trusted behaviour is unchanged.
 
 ## Compatibility limits
 
-- The public C ABI is `include/sgx_dcap_qal.h`: `extern "C"`, returning
+- The public C ABI in `include/` is `extern "C"`, returning
   `quote3_error_t`. Adding a field to a public struct or changing a signature
   is a break. An intentional break must be called out explicitly; where the
   author has already documented it, say so and move on.
-- `wrapped_sgx_dcap_qal.h` exists because `sgx_dcap_qal_types.h` only ships
-  with SGX SDK >= 2.29, and it resolves the variant with `__has_include`. It is
-  a deliberate, temporary proxy — do not suggest collapsing it without
-  addressing SDK <= 2.28 consumers.
+- The shared appraisal types come from `<sgx_dcap_qal_types.h>` (SGX SDK or
+  `libsgx-headers` >= 2.29); the appraisal API itself (`sgx_dcap_qal.h`) is DCAP's.
 - The language ceiling for anything reachable from the trusted build is
   **C++11**.
 

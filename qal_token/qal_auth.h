@@ -29,7 +29,7 @@
 #include <string>
 #include <stdint.h>
 #include <sgx_ql_lib_common.h>
-#include "wrapped_sgx_dcap_qal.h"
+#include <sgx_dcap_qal_types.h>  // SGX SDK / libsgx-headers >= 2.29
 
 // Maximum number of policy keys allowed in a single call
 // to prevent excessive heap consumption

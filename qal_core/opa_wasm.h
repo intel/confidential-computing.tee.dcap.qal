@@ -8,7 +8,8 @@
 #define OPA_WASM_H
 
 #include "wasm_export.h"
-#include "wrapped_sgx_dcap_qal.h"
+#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
+#include <time.h>
 
 
 #define DEFAULT_STACK_SIZE 8 * 1024

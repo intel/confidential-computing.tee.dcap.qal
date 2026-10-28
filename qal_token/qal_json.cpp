@@ -38,7 +38,7 @@
 #include "qal_json.h"
 #include "qal_common.h"
 #include "ec_key.h"
-#include "wrapped_sgx_dcap_qal.h"
+#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
 
 #include "default_policies.h"
 

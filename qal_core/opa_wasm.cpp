@@ -18,7 +18,7 @@
 #include "opa_wasm.h"
 #include "ec_key.h"
 #include "opa_engine/wasm_buf.h"
-#include "wrapped_sgx_dcap_qal.h"
+#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
 
 std::map<int, std::string> g_builtins;
 std::map<std::string, void *> g_builtin_func_map;
