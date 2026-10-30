@@ -99,3 +99,6 @@ compile_commands.json
 # OS generated files
 .DS_Store
 Thumbs.db
+
+#Intel(R) SGX SSL built by external/prepare_sgxssl.sh
+external/sgxssl/

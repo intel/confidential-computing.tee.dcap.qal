@@ -5,16 +5,8 @@
 
 #pragma once
 
-typedef enum
-{
-    QAL_LOG_NONE = 0,
-    QAL_LOG_ERROR,
-    QAL_LOG_WARNING,
-    QAL_LOG_NOTICE,
-    QAL_LOG_DEBUG
-} qal_log_level_t;
-
-typedef void (*qal_logging_callback_t)(int level, const char *message);
+// The caller-facing half (levels, callback type, qal_set_logging_callback) is published.
+#include "qal_logging.h"
 
 #ifdef BUILD_QAE
 
@@ -26,11 +18,6 @@ typedef void (*qal_logging_callback_t)(int level, const char *message);
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-// Host integration point: routes QAL diagnostics into the embedder's logger.
-// Without it QAL writes to stdout/stderr, and logs nothing at QAL_LOG_NONE.
-// A trace already in flight may still reach a callback being replaced.
-void qal_set_logging_callback(qal_logging_callback_t callback, int log_level);
 
 // Advisory fast path; qal_trace_internal makes the binding decision.
 int qal_trace_enabled(int level);

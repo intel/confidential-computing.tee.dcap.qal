@@ -352,7 +352,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                                        rapidjson::Document &qvl_doc, rapidjson::Document &sub_doc,
                                        rapidjson::Value **pp_report_array,
                                        std::map<std::string, std::string> &id_map,
-                                       uint8_t fmspc[FMSPC_SIZE])
+                                       uint8_t fmspc[QAL_FMSPC_SIZE])
 {
     assert(p_verification_result_token != NULL && p_qaps != NULL && qaps_count != 0);
 
@@ -473,7 +473,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                         report_array[j]["measurement"]["fmspc"].IsString() == true)
                     {
                         const char *tmp_str = report_array[j]["measurement"]["fmspc"].GetString();
-                        if (strlen(tmp_str) != FMSPC_SIZE * 2)
+                        if (strlen(tmp_str) != QAL_FMSPC_SIZE * 2)
                         {
                             qal_trace(QAL_LOG_ERROR, "The input QVL result is not correct.\n");
                             return SGX_QL_ERROR_INVALID_PARAMETER;
@@ -608,21 +608,23 @@ static quote3_error_t emit_stage(rapidjson::Document &qvl_doc,
     return SGX_QL_SUCCESS;
 }
 
-// Opaque parse context (forward-declared in qal_json.h). Carries the parsed
+// The context behind qal_appraisal_ctx_t (include/qal_engine.h). Carries the parsed
 // state from construct_complete_json_parse to construct_complete_json_finalize.
-struct construct_json_ctx
+struct qal_appraisal_ctx
 {
     rapidjson::Document qvl_doc;
     rapidjson::Document sub_doc;
     std::map<std::string, std::string> id_map;
     rapidjson::Value *p_report_array = nullptr;
-    uint8_t fmspc[FMSPC_SIZE] = {0};
+    uint8_t fmspc[QAL_FMSPC_SIZE] = {0};
+    // emit_stage moves data out of qvl_doc and id_map, so a context is finalized once.
+    bool finalized = false;
 };
 
 quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_result_token,
                                              uint8_t **p_qaps, uint8_t qaps_count,
-                                             construct_json_ctx **pp_ctx,
-                                             uint8_t fmspc[FMSPC_SIZE],
+                                             qal_appraisal_ctx **pp_ctx,
+                                             uint8_t fmspc[QAL_FMSPC_SIZE],
                                              bool *p_need_default_platform_policy)
 {
     if (pp_ctx == NULL)
@@ -631,12 +633,12 @@ quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_resul
     }
     *pp_ctx = NULL;
     // Own the context so it is released on every early-return / exception path.
-    std::unique_ptr<construct_json_ctx> ctx_owner(new (std::nothrow) construct_json_ctx());
+    std::unique_ptr<qal_appraisal_ctx> ctx_owner(new (std::nothrow) qal_appraisal_ctx());
     if (!ctx_owner)
     {
         return SGX_QL_ERROR_OUT_OF_MEMORY;
     }
-    construct_json_ctx &ctx = *ctx_owner;
+    qal_appraisal_ctx &ctx = *ctx_owner;
     quote3_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
                                      ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
                                      ctx.id_map, ctx.fmspc);
@@ -646,7 +648,7 @@ quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_resul
     }
     if (fmspc != NULL)
     {
-        memcpy(fmspc, ctx.fmspc, FMSPC_SIZE);
+        memcpy(fmspc, ctx.fmspc, QAL_FMSPC_SIZE);
     }
     if (p_need_default_platform_policy != NULL)
     {
@@ -671,19 +673,23 @@ quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_resul
     return SGX_QL_SUCCESS;
 }
 
-quote3_error_t construct_complete_json_finalize(construct_json_ctx *p_ctx,
+quote3_error_t construct_complete_json_finalize(qal_appraisal_ctx *p_ctx,
                                                 const uint8_t *p_default_platform_policy,
                                                 uint32_t default_platform_policy_size,
                                                 std::string &output_json)
 {
-    // Take ownership so p_ctx is released on every path, including if emit_stage throws.
-    std::unique_ptr<construct_json_ctx> ctx_owner(p_ctx);
-    if (p_ctx == NULL || p_ctx->p_report_array == NULL)
+    if (p_ctx == NULL || p_ctx->p_report_array == NULL || p_ctx->finalized)
     {
         return SGX_QL_ERROR_INVALID_PARAMETER;
     }
+    p_ctx->finalized = true;
     return emit_stage(p_ctx->qvl_doc, *p_ctx->p_report_array, p_ctx->id_map,
                       p_default_platform_policy, default_platform_policy_size, output_json);
+}
+
+void construct_complete_json_ctx_free(qal_appraisal_ctx *p_ctx)
+{
+    delete p_ctx;
 }
 
 quote3_error_t construct_complete_json(const uint8_t *p_verification_result_token,
@@ -692,7 +698,7 @@ quote3_error_t construct_complete_json(const uint8_t *p_verification_result_toke
                                        uint32_t default_platform_policy_size,
                                        std::string &output_json)
 {
-    construct_json_ctx ctx;
+    qal_appraisal_ctx ctx;
     quote3_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
                                      ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
                                      ctx.id_map, ctx.fmspc);

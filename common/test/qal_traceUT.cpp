@@ -13,13 +13,13 @@
 namespace {
 
 struct Call {
-    int level;
+    qal_log_level_t level;
     std::string message;
 };
 
 std::vector<Call> g_calls;
 
-void RecordingCallback(int level, const char *message)
+void RecordingCallback(qal_log_level_t level, const char *message)
 {
     g_calls.push_back({level, message});
 }
@@ -49,15 +49,14 @@ TEST_F(QalTraceTest, MacroSuppressesCallsAboveConfiguredLevel)
     EXPECT_EQ(1u, g_calls.size());
 }
 
-TEST_F(QalTraceTest, CallbackReceivesZeroBasedLevelAndFormattedMessage)
+TEST_F(QalTraceTest, CallbackReceivesTraceLevelAndFormattedMessage)
 {
     qal_set_logging_callback(RecordingCallback, QAL_LOG_DEBUG);
 
     qal_trace_internal(QAL_LOG_ERROR, "value=%d", 42);
 
     ASSERT_EQ(1u, g_calls.size());
-    // Public contract is 0-based (SGX_QL_LOG_ERROR == 0), one less than qal_log_level_t.
-    EXPECT_EQ(QAL_LOG_ERROR - 1, g_calls[0].level);
+    EXPECT_EQ(QAL_LOG_ERROR, g_calls[0].level);
     EXPECT_EQ("value=42", g_calls[0].message);
 }
 

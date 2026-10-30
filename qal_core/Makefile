@@ -11,7 +11,7 @@ QAL_CORE_DIR    := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))
 QAL_CORE_OUTDIR ?= .
 CXX             ?= g++
 
-QAL_CORE_SRCS   := opa_wasm.cpp opa_helper.cpp opa_builtins.cpp
+QAL_CORE_SRCS   := opa_wasm.cpp opa_helper.cpp opa_builtins.cpp qal_engine.cpp
 QAL_CORE_OBJS   := $(addprefix $(QAL_CORE_OUTDIR)/,$(QAL_CORE_SRCS:.cpp=.o))
 
 .PHONY: qal_core

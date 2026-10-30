@@ -16,9 +16,9 @@
 // Silent until the embedder opts in through qal_set_logging_callback.
 static std::mutex g_qal_config_mutex;
 static qal_logging_callback_t g_qal_logger = NULL;
-static int g_qal_log_level = QAL_LOG_NONE;
+static qal_log_level_t g_qal_log_level = QAL_LOG_NONE;
 
-void qal_set_logging_callback(qal_logging_callback_t callback, int log_level)
+void qal_set_logging_callback(qal_logging_callback_t callback, qal_log_level_t log_level)
 {
     std::lock_guard<std::mutex> lock(g_qal_config_mutex);
     if (callback == g_qal_logger && log_level == g_qal_log_level)
@@ -36,7 +36,7 @@ int qal_trace_enabled(int level)
 void qal_trace_internal(int level, const char *fmt, ...)
 {
     qal_logging_callback_t logger;
-    int configured_level;
+    qal_log_level_t configured_level;
     {
         std::lock_guard<std::mutex> lock(g_qal_config_mutex);
         logger = g_qal_logger;
@@ -55,8 +55,7 @@ void qal_trace_internal(int level, const char *fmt, ...)
         vsnprintf(message, sizeof(message), fmt, args);
         va_end(args);
         message[sizeof(message) - 1] = 0;
-        // Callback levels are 0-based: QAL_LOG_ERROR arrives as 0.
-        logger(level - 1, message);
+        logger((qal_log_level_t)level, message);
         return;
     }
 

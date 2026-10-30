@@ -48,18 +48,58 @@ Dependencies
 * [jwt-cpp](https://github.com/Thalhammer/jwt-cpp) - JWT handling
 * [WebAssembly Micro Runtime](https://github.com/bytecodealliance/wasm-micro-runtime) - OPA policy execution
 * OpenSSL, or [Intel&reg; SGX SSL](https://github.com/intel/intel-sgx-ssl) for the enclave build
-* [Intel&reg; SGX SDK](https://github.com/intel/confidential-computing.sgx.sdk) (enclave build)
+* [Intel&reg; SGX SDK](https://github.com/intel/confidential-computing.sgx.sdk) 2.29 or newer:
+  the full SDK for the enclave build; its headers (`sgx_ql_lib_common.h`,
+  `sgx_dcap_qal_types.h`, e.g. from `libsgx-headers`) for the untrusted build
+
+Building
+-------
+`make <target> [VAR=value ...]`. Outputs go under `OUTDIR` (default `build/`);
+nothing is written into the submodules.
+
+| Target | Output |
+| --- | --- |
+| `untrusted` (default) | `qal-untrusted` and `wamr-untrusted` |
+| `trusted` | `qal-trusted` and `wamr-trusted` |
+| `qal-untrusted` | `$(OUTDIR)/libqal_untrusted.a` |
+| `qal-trusted` | `$(OUTDIR)/trusted/libqal_trusted.a` |
+| `wamr-untrusted` | `$(OUTDIR)/libiwasm.a` |
+| `wamr-trusted` | `$(OUTDIR)/trusted/libvmlib.a` |
+| `test` | runs the unit tests |
+
+The WAMR libraries are built from WAMR's own build directories,
+`product-mini/platforms/linux` (untrusted) and `product-mini/platforms/linux-sgx`
+(trusted), and keep the names WAMR gives them.
+
+Key build variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `OUTDIR` | Output directory |
+| `SGX_SDK` | Intel&reg; SGX SDK location (default `/opt/intel/sgxsdk`) |
+| `DEBUG` / `SGX_DEBUG` | `1` builds without optimisation and with debug info |
+| `CXX`, `QAL_CXXFLAGS` | Compiler and flags for `qal-untrusted` |
+| `CXX`, `TRUSTED_CXXFLAGS` | Compiler and flags for `qal-trusted` |
+| `CC`, `WASM_CONFIG` | C compiler and CMake options for both WAMR libraries |
+| `WAMR_UNTRUSTED_CONFIG`, `WAMR_TRUSTED_CONFIG` | CMake options for one WAMR library (replace `WASM_CONFIG`) |
+| `WAMR_UNTRUSTED_C_FLAGS`, `WAMR_TRUSTED_C_FLAGS` | `CMAKE_C_FLAGS` for one WAMR library |
+
+QAL always adds its own defines and include paths to `QAL_CXXFLAGS` and
+`TRUSTED_CXXFLAGS`. The trusted build uses the Intel&reg; SGX SSL version pinned in
+`external/prepare_sgxssl.sh`, built on first use.
 
 Integration
 -------
-Two integration points let the embedder keep control of policy and diagnostics:
+Two integration points let the caller keep control of policy and diagnostics:
 
-* **Default platform policy is an input.** `construct_complete_json_parse()`
-  reports the `fmspc` and whether a default platform policy is needed; the caller
-  fetches it and hands it to `construct_complete_json_finalize()`. Passing `NULL`
-  selects the built-in strict policy.
-* **Diagnostics are routed through `qal_set_logging_callback()`.** Without a
-  callback QAL writes to stdout/stderr, and logs nothing at `QAL_LOG_NONE`.
+* **Default platform policy is an input.** `qal_appraisal_parse()`
+  ([`include/qal_engine.h`](include/qal_engine.h)) reports the `fmspc` and whether
+  a default platform policy is needed; the caller fetches it and hands it to
+  `qal_appraisal_evaluate()`. Passing `NULL` selects the built-in strict policy.
+* **Diagnostics are routed through `qal_set_logging_callback()`**
+  ([`include/qal_logging.h`](include/qal_logging.h); untrusted build only). Without a
+  callback QAL writes to stdout/stderr, and logs nothing at `QAL_LOG_NONE`. The
+  trusted build logs nothing.
 
 License
 -------
