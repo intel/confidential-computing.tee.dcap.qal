@@ -23,10 +23,15 @@ else
     QAL_OPT := -O2
 endif
 
+# OpenSSL headers for the untrusted build; empty means the system's. A caller that
+# links its own libcrypto must pass the matching include directory.
+OPENSSL_INCLUDE_DIR ?=
+
 QAL_INCLUDES := -I$(QAL_ROOT)/include \
                 -I$(QAL_ROOT)/common \
                 -I$(QAL_ROOT)/qal_core \
                 -I$(QAL_ROOT)/qal_token \
+                $(if $(OPENSSL_INCLUDE_DIR),-isystem$(OPENSSL_INCLUDE_DIR)) \
                 -isystem$(EXTERNAL_DIR)/rapidjson/include \
                 -isystem$(EXTERNAL_DIR)/jwt-cpp/include \
                 -isystem$(EXTERNAL_DIR)/wasm-micro-runtime/core/iwasm/include \
@@ -39,10 +44,16 @@ QAL_WARN     := -Wall -Wextra -Winit-self -Wpointer-arith -Wreturn-type -Waddres
                 -Wcast-align -Wcast-qual -Wconversion -Wmissing-include-dirs \
                 -Wredundant-decls -Wnon-virtual-dtor
 
-# QAL_CXXFLAGS / TRUSTED_CXXFLAGS are the injectable part; QAL always adds its own
-# defines and include paths (QAL_BUILD_FLAGS / TRUSTED_BUILD_FLAGS).
-QAL_CXXFLAGS ?= $(QAL_OPT) -fPIC -std=c++14 $(QAL_WARN)
-QAL_BUILD_FLAGS := -DPICOJSON_USE_LOCALE=0 -DSGX_JWT $(QAL_INCLUDES)
+# QAL_CXXFLAGS / TRUSTED_CXXFLAGS are the injectable part (optimisation, hardening,
+# warnings); QAL always adds what its libraries need to be correct: defines,
+# include paths and code-model flags (QAL_BUILD_FLAGS / TRUSTED_BUILD_FLAGS).
+QAL_CXXFLAGS ?= $(QAL_OPT) -std=c++14 $(QAL_WARN)
+# PICOJSON_USE_LOCALE=0 is set for the enclave only (no locale there). The host
+# build stays locale-aware, as in DCAP before QAL was split out (kept for binary
+# compatibility). Follow-up: consider making both builds locale-agnostic once
+# the impact is analysed.
+# -fPIC: the archive is meant to be linked into a shared library.
+QAL_BUILD_FLAGS := -fPIC -DSGX_JWT $(QAL_INCLUDES)
 
 QAL_COMMON_SRCS := $(QAL_ROOT)/common/ec_key.cpp $(QAL_ROOT)/common/qal_trace.cpp
 QAL_COMMON_OBJS := $(addprefix $(OUTDIR)/,$(notdir $(QAL_COMMON_SRCS:.cpp=.o)))
@@ -81,10 +92,12 @@ TRUSTED_INCLUDES := -I$(QAL_ROOT)/include -I$(QAL_ROOT)/common \
                     -isystem$(SGX_SSL_DIR)/include \
                     -I$(SGX_SDK)/include -I$(SGX_SDK)/include/tlibc -I$(SGX_SDK)/include/libcxx
 
-TRUSTED_CXXFLAGS ?= -nostdinc++ -fstack-protector-strong -ffreestanding -fvisibility=hidden \
-                    -fpie -ffunction-sections -fdata-sections $(QAL_OPT) -std=c++11 \
+TRUSTED_CXXFLAGS ?= -fstack-protector-strong -ffunction-sections -fdata-sections $(QAL_OPT) \
                     $(QAL_WARN)
-TRUSTED_BUILD_FLAGS := -DPICOJSON_USE_LOCALE=0 -DBUILD_QAE -DSGX_JWT $(TRUSTED_INCLUDES)
+# Required for enclave code regardless of the caller's flags; the enclave's C++
+# standard is fixed here and cannot be overridden.
+TRUSTED_BUILD_FLAGS := -nostdinc++ -ffreestanding -fpie -fvisibility=hidden -std=c++11 \
+                       -DPICOJSON_USE_LOCALE=0 -DBUILD_QAE -DSGX_JWT $(TRUSTED_INCLUDES)
 
 # qal_trace.cpp is untrusted-only: the enclave build compiles the trace macros away.
 TRUSTED_COMMON_OBJS := $(addprefix $(TRUSTED_OUTDIR)/,ec_key.o)
@@ -119,7 +132,7 @@ WAMR_UNTRUSTED_LIB    := $(OUTDIR)/libiwasm.a
 WAMR_CC_ENV           := $(if $(filter-out default,$(origin CC)),CC='$(CC)')
 
 .PHONY: all untrusted trusted qal-untrusted qal-trusted wamr-untrusted wamr-trusted \
-        test prepare check-sgx-sdk clean FORCE
+        test prepare check-sgx-sdk check-submodules check-openssl clean FORCE
 all: untrusted
 
 # Everything a caller links for one flavour: QAL and the WAMR runtime.
@@ -150,6 +163,25 @@ check-sgx-sdk:
 	  echo "error: Intel(R) SGX SDK not found at SGX_SDK=$(SGX_SDK)"; \
 	  echo "       install it, or point SGX_SDK at an existing installation"; \
 	  exit 1; }
+
+# One file from each nested submodule: a rule only runs when the file is missing,
+# so a non-recursive checkout gets this message instead of missing-header errors.
+SUBMODULE_FILES := $(JWT_CPP_DIR)/include/jwt-cpp/jwt.h \
+                   $(WAMR_DIR)/core/iwasm/include/wasm_export.h
+check-submodules: $(SUBMODULE_FILES)
+$(SUBMODULE_FILES) $(WAMR_SGX_PLATFORM)/CMakeLists_minimal.txt:
+	@test -f $@ || { \
+	  echo "error: QAL's submodules are missing ($@);"; \
+	  echo "       run: git submodule update --init --recursive"; \
+	  exit 1; }
+
+# A given OPENSSL_INCLUDE_DIR must hold the headers; never fall back to the system's.
+check-openssl:
+ifneq ($(OPENSSL_INCLUDE_DIR),)
+	@test -f $(OPENSSL_INCLUDE_DIR)/openssl/opensslv.h || { \
+	  echo "error: OpenSSL headers not found at OPENSSL_INCLUDE_DIR=$(OPENSSL_INCLUDE_DIR)"; \
+	  exit 1; }
+endif
 
 prepare: $(JWT_CPP_SGX_HDR) $(SGXSSL_HEADER)
 
@@ -188,7 +220,7 @@ $(TRUSTED_OUTDIR):
 	mkdir -p $(TRUSTED_OUTDIR)
 
 # The trusted objects compile against the patched jwt-cpp copy.
-$(TRUSTED_COMMON_OBJS) $(TRUSTED_CORE_OBJS) $(TRUSTED_TOKEN_OBJS): $(JWT_CPP_SGX_HDR)
+$(TRUSTED_COMMON_OBJS) $(TRUSTED_CORE_OBJS) $(TRUSTED_TOKEN_OBJS): $(JWT_CPP_SGX_HDR) $(SUBMODULE_FILES)
 
 $(TRUSTED_COMMON_OBJS): $(TRUSTED_OUTDIR)/%.o: $(QAL_ROOT)/common/%.cpp | $(TRUSTED_OUTDIR)
 	$(CXX) $(TRUSTED_CXXFLAGS) $(TRUSTED_BUILD_FLAGS) -c $< -o $@
@@ -204,6 +236,8 @@ $(UNTRUSTED_LIB): $(QAL_COMMON_OBJS) $(QAL_CORE_OBJS) $(QAL_TOKEN_OBJS)
 
 $(OUTDIR):
 	mkdir -p $(OUTDIR)
+
+$(QAL_COMMON_OBJS) $(QAL_CORE_OBJS) $(QAL_TOKEN_OBJS): $(SUBMODULE_FILES) | check-openssl
 
 $(QAL_COMMON_OBJS): $(OUTDIR)/%.o: $(QAL_ROOT)/common/%.cpp | $(OUTDIR)
 	$(CXX) $(QAL_CXXFLAGS) $(QAL_BUILD_FLAGS) -c $< -o $@
@@ -224,13 +258,13 @@ $(WAMR_SGX_DIR)/src/CMakeLists.txt: $(WAMR_SGX_PLATFORM)/CMakeLists_minimal.txt
 
 # CMake tracks the sources and flags, so these always delegate to it; the copy
 # keeps the output's timestamp when the library did not change.
-$(WAMR_TRUSTED_LIB): $(WAMR_SGX_DIR)/src/CMakeLists.txt FORCE | check-sgx-sdk $(TRUSTED_OUTDIR)
+$(WAMR_TRUSTED_LIB): $(WAMR_SGX_DIR)/src/CMakeLists.txt FORCE | check-submodules check-sgx-sdk $(TRUSTED_OUTDIR)
 	SGX_SDK='$(SGX_SDK)' $(WAMR_CC_ENV) cmake -S $(WAMR_SGX_DIR)/src -B $(WAMR_SGX_DIR)/build \
 	        $(WAMR_TRUSTED_CONFIG) $(if $(WAMR_TRUSTED_C_FLAGS),-DCMAKE_C_FLAGS='$(WAMR_TRUSTED_C_FLAGS)')
 	+$(MAKE) -C $(WAMR_SGX_DIR)/build vmlib
 	cmp -s $(WAMR_SGX_DIR)/build/libvmlib.a $@ || cp $(WAMR_SGX_DIR)/build/libvmlib.a $@
 
-$(WAMR_UNTRUSTED_LIB): FORCE | $(OUTDIR)
+$(WAMR_UNTRUSTED_LIB): FORCE | check-submodules $(OUTDIR)
 	$(WAMR_CC_ENV) cmake -S $(WAMR_LINUX_PLATFORM) -B $(WAMR_LINUX_DIR)/build \
 	        $(WAMR_UNTRUSTED_CONFIG) $(if $(WAMR_UNTRUSTED_C_FLAGS),-DCMAKE_C_FLAGS='$(WAMR_UNTRUSTED_C_FLAGS)')
 	+$(MAKE) -C $(WAMR_LINUX_DIR)/build vmlib

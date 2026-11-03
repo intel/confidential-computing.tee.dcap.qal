@@ -78,15 +78,17 @@ Key build variables:
 | `OUTDIR` | Output directory |
 | `SGX_SDK` | Intel&reg; SGX SDK location (default `/opt/intel/sgxsdk`) |
 | `DEBUG` / `SGX_DEBUG` | `1` builds without optimisation and with debug info |
-| `CXX`, `QAL_CXXFLAGS` | Compiler and flags for `qal-untrusted` |
-| `CXX`, `TRUSTED_CXXFLAGS` | Compiler and flags for `qal-trusted` |
+| `CXX`, `QAL_CXXFLAGS` | Compiler and flags (optimisation, hardening, warnings, standard) for `qal-untrusted` |
+| `OPENSSL_INCLUDE_DIR` | OpenSSL headers for `qal-untrusted`; must match the libcrypto the caller links. Empty (default): the system's |
+| `CXX`, `TRUSTED_CXXFLAGS` | Compiler and flags (optimisation, hardening, warnings) for `qal-trusted` |
+| `SGX_SSL_DIR` | Intel&reg; SGX SSL package for `qal-trusted`; must match the one the caller links. Unset: QAL builds its pinned version |
 | `CC`, `WASM_CONFIG` | C compiler and CMake options for both WAMR libraries |
 | `WAMR_UNTRUSTED_CONFIG`, `WAMR_TRUSTED_CONFIG` | CMake options for one WAMR library (replace `WASM_CONFIG`) |
 | `WAMR_UNTRUSTED_C_FLAGS`, `WAMR_TRUSTED_C_FLAGS` | `CMAKE_C_FLAGS` for one WAMR library |
 
-QAL always adds its own defines and include paths to `QAL_CXXFLAGS` and
-`TRUSTED_CXXFLAGS`. The trusted build uses the Intel&reg; SGX SSL version pinned in
-`external/prepare_sgxssl.sh`, built on first use.
+`QAL_CXXFLAGS` and `TRUSTED_CXXFLAGS` add to the flags QAL always appends, they do not replace them: defines, include paths, `-fPIC`, and for the enclave `-nostdinc++ -ffreestanding -fpie -fvisibility=hidden -std=c++11`.
+If `OPENSSL_INCLUDE_DIR` or `SGX_SSL_DIR` is set but missing, the build fails instead of using another copy.
+Without `SGX_SSL_DIR`, the trusted build uses the Intel&reg; SGX SSL version pinned in `external/prepare_sgxssl.sh`.
 
 Integration
 -------
