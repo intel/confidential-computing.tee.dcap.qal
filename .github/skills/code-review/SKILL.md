@@ -97,9 +97,10 @@ an unchanged one as evidence that trusted behaviour is unchanged.
 
 ## Compatibility limits
 
-- The public C ABI in `include/` is `extern "C"`, returning
-  `quote3_error_t`. Adding a field to a public struct or changing a signature
-  is a break. An intentional break must be called out explicitly; where the
+- The public C ABI in `include/` is `extern "C"`, returning `qal_error_t`,
+  whose values equal the `quote3_error_t` codes DCAP converts them to by a
+  cast. Renumbering a code, adding a field to a public struct or changing a
+  signature is a break. An intentional break must be called out explicitly; where the
   author has already documented it, say so and move on.
 - The shared appraisal types come from `<sgx_dcap_qal_types.h>` (SGX SDK or
   `libsgx-headers` >= 2.29); the appraisal API itself (`sgx_dcap_qal.h`) is DCAP's.

@@ -28,7 +28,7 @@
 #pragma once
 #include <string>
 #include <stdint.h>
-#include <sgx_ql_lib_common.h>
+#include "qal_error.h"
 #include <sgx_dcap_qal_types.h>  // SGX SDK / libsgx-headers >= 2.29
 
 typedef enum _internal_result_t
@@ -52,15 +52,15 @@ typedef struct _auth_info_t
     internal_result_t result;
 } auth_info_t;
 
-quote3_error_t authenticate_appraisal_result_internal(const uint8_t *p_quote,
+qal_error_t authenticate_appraisal_result_internal(const uint8_t *p_quote,
                                                     uint32_t quote_size,
                                                     const char *p_appraisal_result_token,
                                                       const tee_policy_bundle_t *p_policies,
                                                       tee_policy_auth_result_t *result);
 
-quote3_error_t authenticate_policy_owner_internal(const uint8_t *p_quote,
-                                                  uint32_t quote_size,
-                                                  const char *p_appraisal_result_token,
-                                                  const char **policy_key_list,
-                                                  uint32_t list_size,
-                                                  tee_policy_auth_result_t *result);
+qal_error_t authenticate_policy_owner_internal(const uint8_t *p_quote,
+                                               uint32_t quote_size,
+                                               const char *p_appraisal_result_token,
+                                               const char **policy_key_list,
+                                               uint32_t list_size,
+                                               tee_policy_auth_result_t *result);

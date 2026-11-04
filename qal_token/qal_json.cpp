@@ -38,7 +38,7 @@
 #include "qal_json.h"
 #include "qal_common.h"
 #include "ec_key.h"
-#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
+#include "qal_error.h"
 
 #include "default_policies.h"
 
@@ -173,7 +173,7 @@ std::string get_info_from_jwt(const char *p_jwt_str,
 }
 
 // noinline keeps this out-of-line, matching the original layout (otherwise it inlines into emit_stage).
-static quote3_error_t __attribute__((noinline)) set_default_policies(std::map<std::string, std::string> &id_map,
+static qal_error_t __attribute__((noinline)) set_default_policies(std::map<std::string, std::string> &id_map,
                                  rapidjson::Value &report_array,
                                  const uint8_t *p_blob, uint32_t blob_size)
 {
@@ -195,7 +195,7 @@ static quote3_error_t __attribute__((noinline)) set_default_policies(std::map<st
             report_array[index]["environment"]["class_id"].IsString() == false)
         {
             qal_trace(QAL_LOG_ERROR, "The input QVL result is not correct.\n");
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
         std::string class_id = report_array[index]["environment"]["class_id"].GetString();
         if (id_map.count(class_id) == 0 && g_default_policy_map.count(class_id) != 0)
@@ -208,7 +208,7 @@ static quote3_error_t __attribute__((noinline)) set_default_policies(std::map<st
     if (index == report_array.Size())
     {
         // The platform policies are provided by users. No need to use default policies
-        return SGX_QL_SUCCESS;
+        return QAL_SUCCESS;
     }
 
     // The default policies from PCCS have merged the TDQE and platform policy. If a user inputs one of the TDQE and
@@ -321,7 +321,7 @@ static quote3_error_t __attribute__((noinline)) set_default_policies(std::map<st
     }
     if (finish_set)
     {
-        return SGX_QL_SUCCESS;
+        return QAL_SUCCESS;
     }
 
     for (uint32_t i = 0; i < report_array.Size(); i++)
@@ -343,11 +343,11 @@ static quote3_error_t __attribute__((noinline)) set_default_policies(std::map<st
             }
         }
     }
-    return SGX_QL_SUCCESS;
+    return QAL_SUCCESS;
 }
 
 // Steps 1-2: parse the token + QAPs and build id_map/fmspc into caller-owned state.
-static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
+static qal_error_t parse_stage(const uint8_t *p_verification_result_token,
                                        uint8_t **p_qaps, uint8_t qaps_count,
                                        rapidjson::Document &qvl_doc, rapidjson::Document &sub_doc,
                                        rapidjson::Value **pp_report_array,
@@ -364,12 +364,12 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
     }
     if (qvl_result.empty())
     {
-        return SGX_QL_ERROR_INVALID_PARAMETER;
+        return QAL_ERROR_INVALID_PARAMETER;
     }
     qvl_doc.Parse<rapidjson::kParseStopWhenDoneFlag>(qvl_result.c_str());
     if (qvl_doc.HasParseError() || qvl_doc.HasMember("qvl_result") == false)
     {
-        return SGX_QL_ERROR_INVALID_PARAMETER;
+        return QAL_ERROR_INVALID_PARAMETER;
     }
     rapidjson::Value &report_array = qvl_doc["qvl_result"];
     if (report_array.IsString())
@@ -384,12 +384,12 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
         }
         sub_doc.Parse(str2.c_str());
         if (sub_doc.HasParseError() || sub_doc.HasMember("qvl_result") == false)
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         report_array = sub_doc["qvl_result"];
     }
     if (report_array.IsArray() == false)
     {
-        return SGX_QL_ERROR_INVALID_PARAMETER;
+        return QAL_ERROR_INVALID_PARAMETER;
     }
 
     // 2: Handle policies from users
@@ -404,20 +404,20 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
         jwk[i] = "";
         if (!p_qaps[i])
         {
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
         auto policy_json = get_info_from_jwt(reinterpret_cast<const char *>(p_qaps[i]), "policy_payload", PAYLOAD, signature[i], jwk[i]);
 
         if (policy_json.empty() || signature[i].empty() || jwk[i].empty())
         {
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
 
         rapidjson::Document policy_doc;
         policy_doc.Parse<rapidjson::kParseStopWhenDoneFlag | rapidjson::kParseCommentsFlag>(policy_json.c_str());
         if (policy_doc.HasParseError() || policy_doc.HasMember("policy_array") == false)
         {
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
 
         // Access the policy array
@@ -436,13 +436,13 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
             } 
             sub_doc1.Parse<rapidjson::kParseStopWhenDoneFlag | rapidjson::kParseCommentsFlag>(str.c_str());
             if (sub_doc1.HasParseError() || sub_doc1.HasMember("policy_array") == false)
-                return SGX_QL_ERROR_INVALID_PARAMETER;
+                return QAL_ERROR_INVALID_PARAMETER;
             policy_array = sub_doc1["policy_array"];
         }
 
         if(policy_array.IsArray() == false)
         {
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
         // Construct the id_map after extract the report_array and policy_array
         // to choose one policy for one class_id
@@ -459,7 +459,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                report_array[j]["environment"]["class_id"].IsString() == false)
             {
                 qal_trace(QAL_LOG_ERROR, "The input QVL result is not correct.\n");
-                return SGX_QL_ERROR_INVALID_PARAMETER;
+                return QAL_ERROR_INVALID_PARAMETER;
             }
             std::string class_id = report_array[j]["environment"]["class_id"].GetString();
             if (fmspc_parsed == false)
@@ -476,7 +476,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                         if (strlen(tmp_str) != QAL_FMSPC_SIZE * 2)
                         {
                             qal_trace(QAL_LOG_ERROR, "The input QVL result is not correct.\n");
-                            return SGX_QL_ERROR_INVALID_PARAMETER;
+                            return QAL_ERROR_INVALID_PARAMETER;
                         }
                         for (uint32_t z = 0; z < strlen(tmp_str) / 2; z++)
                         {
@@ -498,13 +498,13 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                     policy_array[z]["environment"]["class_id"].IsString() == false)
                 {
                     qal_trace(QAL_LOG_ERROR, "The policy format is not correct. Item: %d, policy:\n%s\n", i, p_qaps[i]);
-                    return SGX_QL_ERROR_INVALID_PARAMETER;
+                    return QAL_ERROR_INVALID_PARAMETER;
                 }
                 std::string class_id_p = policy_array[z]["environment"]["class_id"].GetString();
                 if(std::find(desired_id_vec.begin(), desired_id_vec.end(), class_id_p) == desired_id_vec.end())
                 {
                     qal_trace(QAL_LOG_ERROR, "The policy format is not correct. Item: %d, policy:\n%s\n", i, p_qaps[i]);
-                    return SGX_QL_ERROR_INVALID_PARAMETER;
+                    return QAL_ERROR_INVALID_PARAMETER;
                 }
                 if (class_id_p == class_id)
                 {
@@ -514,7 +514,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                         jwk_doc.Parse<rapidjson::kParseStopWhenDoneFlag | rapidjson::kParseCommentsFlag>(jwk[i].c_str());
                         if (jwk_doc.HasParseError())
                         {
-                            return SGX_QL_ERROR_INVALID_PARAMETER;
+                            return QAL_ERROR_INVALID_PARAMETER;
                         }
                         std::string v;
                         {
@@ -537,7 +537,7 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
                     else
                     {
                         qal_trace(QAL_LOG_ERROR, "The input policies are not correct. Repeatedly entering numerous policies with the same class_id is prohibited.\n");
-                        return SGX_QL_ERROR_INVALID_PARAMETER;
+                        return QAL_ERROR_INVALID_PARAMETER;
                     }
                 }
             }
@@ -545,11 +545,11 @@ static quote3_error_t parse_stage(const uint8_t *p_verification_result_token,
     }
 
     *pp_report_array = &report_array;
-    return SGX_QL_SUCCESS;
+    return QAL_SUCCESS;
 }
 
 // Steps 3-4: merge the optional default platform policy and emit the JSON.
-static quote3_error_t emit_stage(rapidjson::Document &qvl_doc,
+static qal_error_t emit_stage(rapidjson::Document &qvl_doc,
                                        rapidjson::Value &report_array,
                                        std::map<std::string, std::string> &id_map,
                                        const uint8_t *p_default_platform_policy,
@@ -560,8 +560,8 @@ static quote3_error_t emit_stage(rapidjson::Document &qvl_doc,
     json_doc.SetObject();
 
     // 3: Set default policies in case we need to do so
-    quote3_error_t ret = set_default_policies(id_map, report_array, p_default_platform_policy, default_platform_policy_size);
-    if(ret != SGX_QL_SUCCESS)
+    qal_error_t ret = set_default_policies(id_map, report_array, p_default_platform_policy, default_platform_policy_size);
+    if(ret != QAL_SUCCESS)
     {
         return ret;
     }
@@ -581,7 +581,7 @@ static quote3_error_t emit_stage(rapidjson::Document &qvl_doc,
             d.SetObject();
             d.Parse<rapidjson::kParseStopWhenDoneFlag | rapidjson::kParseCommentsFlag>(it->second.c_str());
             if (d.HasParseError())
-                return SGX_QL_ERROR_UNEXPECTED;
+                return QAL_ERROR_UNEXPECTED;
             rapidjson::Value object(rapidjson::Type::kObjectType);
             object.CopyFrom(d, json_doc.GetAllocator());
             subdoc.PushBack(object, json_doc.GetAllocator());
@@ -600,12 +600,12 @@ static quote3_error_t emit_stage(rapidjson::Document &qvl_doc,
         if (doc.Parse<rapidjson::kParseStopWhenDoneFlag | rapidjson::kParseCommentsFlag>(buffer.GetString()).HasParseError())
         {
             QAL_TRACE(QAL_LOG_DEBUG, "error with offset %lu, %d\n", doc.GetErrorOffset(), doc.GetParseError());
-            return SGX_QL_ERROR_INVALID_PARAMETER;
+            return QAL_ERROR_INVALID_PARAMETER;
         }
     }
     output_json = buffer.GetString();
 
-    return SGX_QL_SUCCESS;
+    return QAL_SUCCESS;
 }
 
 // The context behind qal_appraisal_ctx_t (include/qal_engine.h). Carries the parsed
@@ -621,28 +621,28 @@ struct qal_appraisal_ctx
     bool finalized = false;
 };
 
-quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_result_token,
-                                             uint8_t **p_qaps, uint8_t qaps_count,
-                                             qal_appraisal_ctx **pp_ctx,
-                                             uint8_t fmspc[QAL_FMSPC_SIZE],
-                                             bool *p_need_default_platform_policy)
+qal_error_t construct_complete_json_parse(const uint8_t *p_verification_result_token,
+                                          uint8_t **p_qaps, uint8_t qaps_count,
+                                          qal_appraisal_ctx **pp_ctx,
+                                          uint8_t fmspc[QAL_FMSPC_SIZE],
+                                          bool *p_need_default_platform_policy)
 {
     if (pp_ctx == NULL)
     {
-        return SGX_QL_ERROR_INVALID_PARAMETER;
+        return QAL_ERROR_INVALID_PARAMETER;
     }
     *pp_ctx = NULL;
     // Own the context so it is released on every early-return / exception path.
     std::unique_ptr<qal_appraisal_ctx> ctx_owner(new (std::nothrow) qal_appraisal_ctx());
     if (!ctx_owner)
     {
-        return SGX_QL_ERROR_OUT_OF_MEMORY;
+        return QAL_ERROR_OUT_OF_MEMORY;
     }
     qal_appraisal_ctx &ctx = *ctx_owner;
-    quote3_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
-                                     ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
-                                     ctx.id_map, ctx.fmspc);
-    if (ret != SGX_QL_SUCCESS)
+    qal_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
+                                  ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
+                                  ctx.id_map, ctx.fmspc);
+    if (ret != QAL_SUCCESS)
     {
         return ret;
     }
@@ -670,17 +670,17 @@ quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_resul
         }
     }
     *pp_ctx = ctx_owner.release();
-    return SGX_QL_SUCCESS;
+    return QAL_SUCCESS;
 }
 
-quote3_error_t construct_complete_json_finalize(qal_appraisal_ctx *p_ctx,
-                                                const uint8_t *p_default_platform_policy,
-                                                uint32_t default_platform_policy_size,
-                                                std::string &output_json)
+qal_error_t construct_complete_json_finalize(qal_appraisal_ctx *p_ctx,
+                                             const uint8_t *p_default_platform_policy,
+                                             uint32_t default_platform_policy_size,
+                                             std::string &output_json)
 {
     if (p_ctx == NULL || p_ctx->p_report_array == NULL || p_ctx->finalized)
     {
-        return SGX_QL_ERROR_INVALID_PARAMETER;
+        return QAL_ERROR_INVALID_PARAMETER;
     }
     p_ctx->finalized = true;
     return emit_stage(p_ctx->qvl_doc, *p_ctx->p_report_array, p_ctx->id_map,
@@ -692,17 +692,17 @@ void construct_complete_json_ctx_free(qal_appraisal_ctx *p_ctx)
     delete p_ctx;
 }
 
-quote3_error_t construct_complete_json(const uint8_t *p_verification_result_token,
-                                       uint8_t **p_qaps, uint8_t qaps_count,
-                                       const uint8_t *p_default_platform_policy,
-                                       uint32_t default_platform_policy_size,
-                                       std::string &output_json)
+qal_error_t construct_complete_json(const uint8_t *p_verification_result_token,
+                                    uint8_t **p_qaps, uint8_t qaps_count,
+                                    const uint8_t *p_default_platform_policy,
+                                    uint32_t default_platform_policy_size,
+                                    std::string &output_json)
 {
     qal_appraisal_ctx ctx;
-    quote3_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
-                                     ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
-                                     ctx.id_map, ctx.fmspc);
-    if (ret != SGX_QL_SUCCESS)
+    qal_error_t ret = parse_stage(p_verification_result_token, p_qaps, qaps_count,
+                                  ctx.qvl_doc, ctx.sub_doc, &ctx.p_report_array,
+                                  ctx.id_map, ctx.fmspc);
+    if (ret != QAL_SUCCESS)
     {
         return ret;
     }

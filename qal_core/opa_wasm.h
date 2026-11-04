@@ -8,7 +8,7 @@
 #define OPA_WASM_H
 
 #include "wasm_export.h"
-#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
+#include "qal_error.h"
 #include <time.h>
 
 
@@ -21,10 +21,10 @@ public:
     OPAEvaluateEngine();
     ~OPAEvaluateEngine();
 
-    quote3_error_t prepare_wasm(uint32_t stack_size = DEFAULT_STACK_SIZE, uint32_t heap_size = DEFAULT_HEAP_SIZE);
+    qal_error_t prepare_wasm(uint32_t stack_size = DEFAULT_STACK_SIZE, uint32_t heap_size = DEFAULT_HEAP_SIZE);
 
-    quote3_error_t start_eval(const uint8_t *input_json_buf, uint32_t json_size, time_t appraisal_check_date,
-                              uint32_t *p_appraisal_result_token_buffer_size, uint8_t **p_appraisal_result_token);
+    qal_error_t start_eval(const uint8_t *input_json_buf, uint32_t json_size, time_t appraisal_check_date,
+                           uint32_t *p_appraisal_result_token_buffer_size, uint8_t **p_appraisal_result_token);
 
 private:
     OPAEvaluateEngine(const OPAEvaluateEngine &);

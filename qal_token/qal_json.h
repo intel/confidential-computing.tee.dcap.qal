@@ -29,7 +29,7 @@
 #include <string>
 #include <stdint.h>
 #include <map>
-#include <sgx_ql_lib_common.h>
+#include "qal_error.h"
 #include "qal_engine.h"
 
 typedef enum _claim_type_t
@@ -46,26 +46,26 @@ typedef struct __policy_t
 
 extern const std::map<std::string, policy_t> g_default_policy_map;
 
-quote3_error_t construct_complete_json(const uint8_t *p_verification_result_token,
-                                       uint8_t **p_qaps, uint8_t qaps_count,
-                                       const uint8_t *p_default_platform_policy,
-                                       uint32_t default_platform_policy_size,
-                                       std::string &output_json);
+qal_error_t construct_complete_json(const uint8_t *p_verification_result_token,
+                                    uint8_t **p_qaps, uint8_t qaps_count,
+                                    const uint8_t *p_default_platform_policy,
+                                    uint32_t default_platform_policy_size,
+                                    std::string &output_json);
 
 // construct_complete_json split so the caller can fetch a default platform
 // policy (keyed by fmspc) between the phases, without the engine fetching or
 // re-parsing the input. The caller owns the context and frees it with
 // qal_appraisal_ctx_free(); finalize does not, and accepts a context only once.
-quote3_error_t construct_complete_json_parse(const uint8_t *p_verification_result_token,
-                                             uint8_t **p_qaps, uint8_t qaps_count,
-                                             qal_appraisal_ctx **pp_ctx,
-                                             uint8_t fmspc[QAL_FMSPC_SIZE],
-                                             bool *p_need_default_platform_policy);
+qal_error_t construct_complete_json_parse(const uint8_t *p_verification_result_token,
+                                          uint8_t **p_qaps, uint8_t qaps_count,
+                                          qal_appraisal_ctx **pp_ctx,
+                                          uint8_t fmspc[QAL_FMSPC_SIZE],
+                                          bool *p_need_default_platform_policy);
 
-quote3_error_t construct_complete_json_finalize(qal_appraisal_ctx *p_ctx,
-                                                const uint8_t *p_default_platform_policy,
-                                                uint32_t default_platform_policy_size,
-                                                std::string &output_json);
+qal_error_t construct_complete_json_finalize(qal_appraisal_ctx *p_ctx,
+                                             const uint8_t *p_default_platform_policy,
+                                             uint32_t default_platform_policy_size,
+                                             std::string &output_json);
 
 void construct_complete_json_ctx_free(qal_appraisal_ctx *p_ctx);
 

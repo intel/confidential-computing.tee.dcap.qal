@@ -35,7 +35,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <time.h>
-#include <sgx_ql_lib_common.h>
+#include "qal_error.h"
 #include <sgx_dcap_qal_types.h>  // SGX SDK / libsgx-headers >= 2.29
 
 /** Size of the FMSPC reported by qal_appraisal_parse(). */
@@ -72,15 +72,15 @@ typedef struct qal_appraisal_ctx qal_appraisal_ctx_t;
  *                                    supplied policy covers the platform, so the default
  *                                    platform policy for fmspc applies.
  *
- * @return SGX_QL_SUCCESS, SGX_QL_ERROR_INVALID_PARAMETER, SGX_QL_ERROR_OUT_OF_MEMORY or
- *         SGX_QL_ERROR_UNEXPECTED. No context is allocated on failure.
+ * @return QAL_SUCCESS, QAL_ERROR_INVALID_PARAMETER, QAL_ERROR_OUT_OF_MEMORY or
+ *         QAL_ERROR_UNEXPECTED. No context is allocated on failure.
  */
-quote3_error_t qal_appraisal_parse(const uint8_t *p_verification_result_token,
-                                   uint8_t **p_qaps,
-                                   uint8_t qaps_count,
-                                   qal_appraisal_ctx_t **pp_ctx,
-                                   uint8_t fmspc[QAL_FMSPC_SIZE],
-                                   bool *p_need_default_platform_policy);
+qal_error_t qal_appraisal_parse(const uint8_t *p_verification_result_token,
+                                uint8_t **p_qaps,
+                                uint8_t qaps_count,
+                                qal_appraisal_ctx_t **pp_ctx,
+                                uint8_t fmspc[QAL_FMSPC_SIZE],
+                                bool *p_need_default_platform_policy);
 
 /**
  * Evaluate the parsed input and sign the appraisal result.
@@ -89,7 +89,7 @@ quote3_error_t qal_appraisal_parse(const uint8_t *p_verification_result_token,
  *                                    Not freed by this call (release it with
  *                                    qal_appraisal_ctx_free()). Evaluation consumes the
  *                                    parsed input, so a context can be evaluated only once;
- *                                    a second call returns SGX_QL_ERROR_INVALID_PARAMETER.
+ *                                    a second call returns QAL_ERROR_INVALID_PARAMETER.
  * @param p_default_platform_policy   Default platform policies for the FMSPC (comma-separated
  *                                    JWTs), or NULL for the built-in strict policy. Not retained.
  * @param default_platform_policy_size Size of p_default_platform_policy in bytes; ignored when
@@ -103,15 +103,15 @@ quote3_error_t qal_appraisal_parse(const uint8_t *p_verification_result_token,
  *                                    signed by the trusted build only, see above), released
  *                                    with qal_free_appraisal_result_token().
  *
- * @return SGX_QL_SUCCESS, SGX_QL_ERROR_INVALID_PARAMETER, SGX_QL_ERROR_OUT_OF_MEMORY or
- *         SGX_QL_ERROR_UNEXPECTED.
+ * @return QAL_SUCCESS, QAL_ERROR_INVALID_PARAMETER, QAL_ERROR_OUT_OF_MEMORY or
+ *         QAL_ERROR_UNEXPECTED.
  */
-quote3_error_t qal_appraisal_evaluate(qal_appraisal_ctx_t *p_ctx,
-                                      const uint8_t *p_default_platform_policy,
-                                      uint32_t default_platform_policy_size,
-                                      time_t appraisal_check_date,
-                                      uint32_t *p_appraisal_result_token_size,
-                                      uint8_t **pp_appraisal_result_token);
+qal_error_t qal_appraisal_evaluate(qal_appraisal_ctx_t *p_ctx,
+                                   const uint8_t *p_default_platform_policy,
+                                   uint32_t default_platform_policy_size,
+                                   time_t appraisal_check_date,
+                                   uint32_t *p_appraisal_result_token_size,
+                                   uint8_t **pp_appraisal_result_token);
 
 /** Release a context from qal_appraisal_parse(), evaluated or not. NULL is a no-op. */
 void qal_appraisal_ctx_free(qal_appraisal_ctx_t *p_ctx);
@@ -122,33 +122,34 @@ void qal_free_appraisal_result_token(uint8_t *p_appraisal_result_token);
 /**
  * Check which of the supplied policies an appraisal result was produced with.
  * p_quote may be NULL (quote_size 0) to skip the quote-hash check. *p_result is
- * set once the policies are evaluated, also if the quote-hash check then fails.
+ * set once the policies are evaluated, also if the quote-hash check then fails
+ * (QAL_ERROR_QUOTE_HASH_MISMATCH).
  */
-quote3_error_t qal_authenticate_appraisal_result(const uint8_t *p_quote,
-                                                 uint32_t quote_size,
-                                                 const char *p_appraisal_result_token,
-                                                 const tee_policy_bundle_t *p_policies,
-                                                 tee_policy_auth_result_t *p_result);
+qal_error_t qal_authenticate_appraisal_result(const uint8_t *p_quote,
+                                              uint32_t quote_size,
+                                              const char *p_appraisal_result_token,
+                                              const tee_policy_bundle_t *p_policies,
+                                              tee_policy_auth_result_t *p_result);
 
 /**
  * Check that the policies an appraisal result was produced with were signed by
  * keys in policy_key_list (at most QAL_MAX_POLICY_KEY_LIST_SIZE entries).
  * *p_result is set as for qal_authenticate_appraisal_result().
  */
-quote3_error_t qal_authenticate_policy_owner(const uint8_t *p_quote,
-                                             uint32_t quote_size,
-                                             const char *p_appraisal_result_token,
-                                             const char **policy_key_list,
-                                             uint32_t list_size,
-                                             tee_policy_auth_result_t *p_result);
+qal_error_t qal_authenticate_policy_owner(const uint8_t *p_quote,
+                                          uint32_t quote_size,
+                                          const char *p_appraisal_result_token,
+                                          const char **policy_key_list,
+                                          uint32_t list_size,
+                                          tee_policy_auth_result_t *p_result);
 
 /**
- * SGX_QL_SUCCESS when p_jwt is an ES384 JWT that verifies against the jwk in its
- * own header and carries a payload; SGX_QL_ERROR_INVALID_PARAMETER otherwise,
+ * QAL_SUCCESS when p_jwt is an ES384 JWT that verifies against the jwk in its
+ * own header and carries a payload; QAL_ERROR_INVALID_PARAMETER otherwise,
  * including for unsigned (alg=none) tokens. The jwk is not anchored, so this
  * checks integrity and form, not who signed.
  */
-quote3_error_t qal_check_jwt_signed(const char *p_jwt);
+qal_error_t qal_check_jwt_signed(const char *p_jwt);
 
 #if defined(__cplusplus)
 }

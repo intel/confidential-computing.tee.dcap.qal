@@ -14,3 +14,5 @@ the Quote Appraisal Enclave), linked statically and not exported from
 - `qal_engine.h` — the two appraisal phases (`qal_appraisal_parse` /
   `qal_appraisal_evaluate`), result authentication, and the JWT form check
 - `qal_logging.h` — log levels and `qal_set_logging_callback()` (host build only)
+- `qal_error.h` — `qal_error_t`, the status the API returns; each value equals
+  the `quote3_error_t` code of the same meaning

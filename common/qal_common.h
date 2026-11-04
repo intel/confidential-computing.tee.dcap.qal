@@ -28,7 +28,6 @@
 
 #pragma once
 
-#include "sgx_error.h"
 #include "qal_trace.h"
 #include <string>
 #include <cstdint>
@@ -48,11 +47,9 @@ static inline int qal_memcpy_s(void *dest, size_t numberOfElements, const void *
 #define UNUSED(val) (void)(val)
 
 #define CHECK_NULL_BREAK(p) if(!p){ break;}
-#define CHECK_SGX_ERROR_BREAK(sgx_ret) if(sgx_ret != SGX_SUCCESS){ break;}
 
 #ifndef  BUILD_QAE
-#include <sgx_ql_lib_common.h>
-#include "sgx_report.h"
+#include "qal_error.h"
 
 #else
 #include <stdarg.h>

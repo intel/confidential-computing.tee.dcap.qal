@@ -18,7 +18,7 @@
 #include "opa_wasm.h"
 #include "ec_key.h"
 #include "opa_engine/wasm_buf.h"
-#include <sgx_ql_lib_common.h>  // SGX SDK / libsgx-headers >= 2.29
+#include "qal_error.h"
 
 std::map<int, std::string> g_builtins;
 std::map<std::string, void *> g_builtin_func_map;
@@ -28,7 +28,7 @@ static pthread_mutex_t g_wasm_mutex;
 static int g_wasm_init = 0;
 static wasm_module_t g_wasm_module = NULL;
 
-#define CHECK_OPA_RET(val) if(val == 0) {return SGX_QL_ERROR_UNEXPECTED;}
+#define CHECK_OPA_RET(val) if(val == 0) {return QAL_ERROR_UNEXPECTED;}
 
 static NativeSymbol native_symbols[6] = {
     {"opa_builtin0", (void *)opa_builtin0, "(i*)i", NULL},
@@ -175,7 +175,7 @@ OPAEvaluateEngine::~OPAEvaluateEngine()
     wasm_runtime_destroy_thread_env();
 }
 
-quote3_error_t OPAEvaluateEngine::prepare_wasm(uint32_t stack_size, uint32_t heap_size)
+qal_error_t OPAEvaluateEngine::prepare_wasm(uint32_t stack_size, uint32_t heap_size)
 {
     char error_buf[128] = {0};
     // Set the heap/stack size
@@ -185,13 +185,13 @@ quote3_error_t OPAEvaluateEngine::prepare_wasm(uint32_t stack_size, uint32_t hea
     if (init_wasm_runtime_once() != 1)
     {
         qal_trace(QAL_LOG_ERROR, "Failed to initialize the wasm global environment.\n");
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
     }
 
     if (wasm_runtime_init_thread_env() == false)
     {
         QAL_TRACE(QAL_LOG_DEBUG, "Failed to initialize the wasm thread environment.\n");
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
     }
 
     // Instantiate the module
@@ -199,12 +199,12 @@ quote3_error_t OPAEvaluateEngine::prepare_wasm(uint32_t stack_size, uint32_t hea
                                                         error_buf, sizeof(error_buf))))
     {
         QAL_TRACE(QAL_LOG_DEBUG, "%s\n", error_buf);
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
     }
     if (!(m_exec_env = wasm_runtime_create_exec_env(m_wasm_module_inst, m_stack_size)))
     {
         QAL_TRACE(QAL_LOG_DEBUG, "Failed to create wasm execution environment.\n");
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
     }
     int builtins = opa_builtins(m_wasm_module_inst, m_exec_env);
     CHECK_OPA_RET(builtins);
@@ -214,15 +214,15 @@ quote3_error_t OPAEvaluateEngine::prepare_wasm(uint32_t stack_size, uint32_t hea
 
     char *json_buffer_builtins = (char *)wasm_runtime_addr_app_to_native(m_wasm_module_inst, json_builtins);
     if (json_buffer_builtins == NULL)
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
 
     int ret = prepare_builtin_once(json_buffer_builtins);
     if (ret != 0)
-        return SGX_QL_ERROR_UNEXPECTED;
-    return SGX_QL_SUCCESS;
+        return QAL_ERROR_UNEXPECTED;
+    return QAL_SUCCESS;
 }
 
-quote3_error_t OPAEvaluateEngine::start_eval(const uint8_t *input_json_buf, uint32_t json_size, const time_t appraisal_check_date, uint32_t *p_appraisal_result_token_buffer_size, uint8_t **p_appraisal_result_token)
+qal_error_t OPAEvaluateEngine::start_eval(const uint8_t *input_json_buf, uint32_t json_size, const time_t appraisal_check_date, uint32_t *p_appraisal_result_token_buffer_size, uint8_t **p_appraisal_result_token)
 {
     // Set the check data as `current time` for OPA builtin
     g_current_time = appraisal_check_date;
@@ -246,7 +246,7 @@ quote3_error_t OPAEvaluateEngine::start_eval(const uint8_t *input_json_buf, uint
     if (ret != 0)
     {
         QAL_TRACE(QAL_LOG_DEBUG, "OPA eval() returns failure\n");
-        return SGX_QL_ERROR_UNEXPECTED;
+        return QAL_ERROR_UNEXPECTED;
     }
 
     int result = opa_eval_ctx_get_result(m_wasm_module_inst, m_exec_env, ctx);
@@ -274,7 +274,7 @@ quote3_error_t OPAEvaluateEngine::start_eval(const uint8_t *input_json_buf, uint
         // Retry to generate ec key pair in case key generation fails randomly
         if (generate_ec384_keys(jwk, priv_key) != 0)
         {
-            return SGX_QL_ERROR_UNEXPECTED;
+            return QAL_ERROR_UNEXPECTED;
         }
     }
 
@@ -289,12 +289,12 @@ quote3_error_t OPAEvaluateEngine::start_eval(const uint8_t *input_json_buf, uint
     uint8_t *result_token_buf = (uint8_t *)malloc(token.length() + 1);
     if(result_token_buf == NULL)
     {
-        return SGX_QL_ERROR_OUT_OF_MEMORY;
+        return QAL_ERROR_OUT_OF_MEMORY;
     }
     qal_memcpy_s(result_token_buf, token.length(), token.c_str(), token.length());
     result_token_buf[token.length()] = 0;
     *p_appraisal_result_token = result_token_buf;
     *p_appraisal_result_token_buffer_size = (uint32_t)token.length() + 1;
 
-    return SGX_QL_SUCCESS;
+    return QAL_SUCCESS;
 }

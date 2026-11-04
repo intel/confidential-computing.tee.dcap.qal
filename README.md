@@ -49,8 +49,8 @@ Dependencies
 * [WebAssembly Micro Runtime](https://github.com/bytecodealliance/wasm-micro-runtime) - OPA policy execution
 * OpenSSL, or [Intel&reg; SGX SSL](https://github.com/intel/intel-sgx-ssl) for the enclave build
 * [Intel&reg; SGX SDK](https://github.com/intel/confidential-computing.sgx.sdk) 2.29 or newer:
-  the full SDK for the enclave build; its headers (`sgx_ql_lib_common.h`,
-  `sgx_dcap_qal_types.h`, e.g. from `libsgx-headers`) for the untrusted build
+  the full SDK for the enclave build; its `sgx_dcap_qal_types.h` header (e.g. from
+  `libsgx-headers`) for the untrusted build
 
 Building
 -------

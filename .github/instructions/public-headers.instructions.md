@@ -11,8 +11,11 @@ contract.
 ## Contract
 
 - Declarations live inside `extern "C"` and use C-compatible types only.
-- Functions report failure through `quote3_error_t`; the return value is the
-  error channel, not an out-parameter convention.
+- Functions report failure through `qal_error_t` (`qal_error.h`); the return
+  value is the error channel, not an out-parameter convention. Its values equal
+  the `quote3_error_t` codes of the same meaning, because DCAP passes them on to
+  its callers by a cast. A new code needs a value that does not already mean
+  something else in `quote3_error_t`.
 - Ownership is explicit: anything the library allocates for the caller has a
   matching release function. A new allocating entry point needs its counterpart
   in the same header.
