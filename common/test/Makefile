@@ -26,11 +26,13 @@ INCLUDE := -I$(QAL_ROOT)/common \
            -I$(QAL_ROOT)/include \
            -I$(JWT_ROOT)/include \
            -I$(EXTERNAL_DIR)/rapidjson/include \
+           $(if $(OPENSSL_INCLUDE_DIR),-isystem$(OPENSSL_INCLUDE_DIR)) \
            -isystem$(SGX_SDK)/include \
            -isystem$(GTEST_SRC)/googletest/include
 
 TEST_CXXFLAGS ?= -O2 -std=c++14 -DSGX_JWT -Wall -Wextra $(INCLUDE)
-TEST_LDFLAGS  ?= -lcrypto -lpthread -ldl
+# Empty OPENSSL_INCLUDE_DIR / OPENSSL_LIB_DIR: the system's OpenSSL.
+TEST_LDFLAGS  ?= $(if $(OPENSSL_LIB_DIR),-L$(OPENSSL_LIB_DIR)) -lcrypto -lpthread -ldl
 
 SRC_UNDER_TEST := $(QAL_ROOT)/common/ec_key.cpp $(QAL_ROOT)/common/qal_trace.cpp
 TESTS          := ec_keyUT qal_traceUT
