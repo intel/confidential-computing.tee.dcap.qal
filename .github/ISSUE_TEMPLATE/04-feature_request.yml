@@ -1,0 +1,35 @@
+name: ✨ Feature request
+description: Propose a new capability, API, or workflow improvement.
+title: "[feat] <short summary>"
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What user-visible problem does this solve? Who is affected?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What alternatives did you consider and why do you consider the proposed alternative superior?
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope / impact
+      description: |
+        Which parts of this repository does the request touch — the evaluation engine, the policy, the result token,
+        the public headers? Call out explicitly whether it would change the public C interface, alter appraisal
+        outcomes for existing deployments, or affect the enclave build (a change to trusted code moves the
+        measurement). Link related issues (e.g. `#123`) or prior discussions.

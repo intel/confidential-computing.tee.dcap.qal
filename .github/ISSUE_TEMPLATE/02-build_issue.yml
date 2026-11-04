@@ -1,0 +1,80 @@
+name: 🔨 Build issue
+description: Failure when building this repository standalone, or when building it as part of Intel(R) SGX DCAP.
+title: "[build] <short summary>"
+labels: ["build", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This repository builds two static archives and is consumed by DCAP; it ships no packages of its own.
+        Packaging and installation problems belong in the [DCAP repository](https://github.com/intel/confidential-computing.tee.dcap).
+
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where it breaks
+      options:
+        - "`make` — untrusted host library and WAMR runtime"
+        - "`make trusted` — enclave flavor"
+        - "`make test` — unit tests"
+        - "`make prepare` — jwt-cpp patch or Intel(R) SGX SSL"
+        - "Submodule checkout — external/"
+        - "Building as part of DCAP"
+        - Other / not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "Commit of this repository (`git describe --tags --always`), and the DCAP release if you are building through it."
+      placeholder: "abc1234, via DCAP 1.28"
+    validations:
+      required: true
+
+  - type: input
+    id: distro
+    attributes:
+      label: Build OS (distro + version)
+      placeholder: "Ubuntu 26.04.1"
+    validations:
+      required: true
+
+  - type: input
+    id: toolchain
+    attributes:
+      label: Toolchain versions
+      description: Provide gcc/clang and **binutils** (`as` / `ld`) versions as they are the usual culprits for source-build breakage. Add make/cmake/openssl versions if relevant, and the Intel(R) SGX SDK version for a `make trusted` failure.
+      placeholder: "gcc 11.4.0, binutils 2.38, make 4.3, cmake 3.22.1, openssl 3.0.13"
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Exact command(s) executed
+      description: "Include any variables you overrode (`SGX_SDK=`, `SGX_SSL_DIR=`, `OPENSSL_INCLUDE_DIR=`, `DEBUG=1`, `OUTDIR=`). Note that the enclave flavor runs `prepare` first, which patches `jwt-cpp` and, without `SGX_SSL_DIR`, builds Intel(R) SGX SSL."
+      placeholder: "make trusted SGX_SDK=/opt/intel/sgxsdk"
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: error
+    attributes:
+      label: Error output
+      description: The failing lines plus ~30 lines of context. Hard to place? Capture the whole run (`<command> 2>&1 | tee build.log`) and attach it below. Trim unrelated noise.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: |
+        Logs, links, or anything unusual about the environment — proxy, air-gapped machine, container. A few things that often help:
+        - Were the submodules initialised recursively (`git submodule update --init --recursive`)? The build needs `external/jwt-cpp` and `external/wasm-micro-runtime`.
+        - Did `make clean` and a fresh build change anything?
+        - Did `check-rapidjson` fail? That is a real drift signal, not noise.

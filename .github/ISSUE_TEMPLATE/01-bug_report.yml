@@ -1,0 +1,93 @@
+name: 🐞 Runtime / API bug
+description: A wrong appraisal verdict, a crash, or wrong behavior in the evaluation engine, the result token, or the public API.
+title: "[bug] <short summary>"
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to fill out this bug report! Please fill in what you can and use `n/a` when not applicable. Not sure this is the right form?
+        - A build failure → **🔨 Build issue**.
+        - Quote verification, collateral, or PCCS → the [DCAP repository](https://github.com/intel/confidential-computing.tee.dcap).
+        - A "how do I…" question → the [community forum](https://community.intel.com/t5/Intel-Software-Guard-Extensions/bd-p/software-guard-extensions).
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Policy evaluation — qal_core, the OPA/WebAssembly engine, built-ins
+        - Appraisal policy — qal_script.rego semantics
+        - Result token — qal_token, JSON/JWT handling
+        - Public header / API — include/
+        - Shared support code — common/
+        - Other / not sure
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "The DCAP release you consumed this through, and the commit of this repository if you know it (`git describe --tags --always`)."
+      placeholder: "DCAP 1.28 (QAL commit abc1234)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: flavor
+    attributes:
+      label: Which build
+      description: The host library and the enclave build are compiled from the same sources but differ in standard library and language level, and often behave differently.
+      options:
+        - Untrusted host library
+        - Trusted — inside the Quote Appraisal Enclave
+        - Both
+        - Don't know
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: OS and kernel
+      placeholder: "Ubuntu 26.04.1, kernel 6.5.0-35-generic"
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: |
+        Minimal, deterministic steps plus the smallest code snippet that triggers it — nothing gets a bug fixed faster.
+        For a verdict, include the policy, the appraised token and the appraisal date (**redact** platform-identifying data).
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: For a wrong verdict, say which outcome you expected and which policy clause you believe should have decided it.
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: Include the returned `quote3_error_t`, the appraisal result token if one was produced, and for a crash a backtrace. Paste text rather than screenshots so it stays searchable.
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Anything else? (logs, links, screenshots)
+      description: |
+        Drag logs or files straight in, and link related issues (`#123`). Redact secrets. A few things that often help:
+        - Did this change after a DCAP upgrade, or after the policy was updated?
+        - Do the host library and the enclave disagree on the same input?
+        - Is the appraisal date you supply the current time, or a fixed point?
