@@ -51,7 +51,8 @@ $(OUTDIR)/%UT: $(TEST_DIR)/%UT.cpp $(SRC_UNDER_TEST) $(GTEST_LIB)
 	       $(GTEST_BUILD)/lib/libgtest.a $(GTEST_BUILD)/lib/libgtest_main.a $(TEST_LDFLAGS) -o $@
 
 run: all
-	@for t in $(TESTS); do $(OUTDIR)/$$t || exit 1; done
+	@failed=; for t in $(TESTS); do $(OUTDIR)/$$t || failed="$$failed $$t"; done; \
+	 if [ -n "$$failed" ]; then echo "unit tests failed in:$$failed"; exit 1; fi
 
 # DCAP's appraisal/qal Makefile delegates to this target name.
 test: run

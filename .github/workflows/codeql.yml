@@ -10,6 +10,7 @@ on:
       - '!.github/**'
       - '.github/workflows/codeql.yml'
       - '.github/codeql/**'
+      - '.github/actions/**'
   pull_request:
     branches: [ "main*", "release*", "platform/*" ]
     paths:
@@ -19,6 +20,7 @@ on:
       - '!.github/**'
       - '.github/workflows/codeql.yml'
       - '.github/codeql/**'
+      - '.github/actions/**'
   schedule:
     # Off-peak, non-round slot to avoid the global midnight/top-of-hour resource crunch.
     - cron: '37 4 * * 0'
@@ -63,6 +65,16 @@ jobs:
         submodules: recursive
         token: ${{ secrets.ALL_REPO_CONTENTS_READ_PAT || github.token }}
 
+    # The public headers need <sgx_dcap_qal_types.h>; the host build needs nothing
+    # else from the Intel(R) SGX SDK (see the build workflow).
+    - name: Install Intel(R) SGX headers
+      if: matrix.build-mode == 'manual' && matrix.language == 'c-cpp'
+      uses: ./.github/actions/setup-sgx
+      with:
+        packages: libsgx-headers
+        branch: ${{ vars.SDK_SOURCE_BRANCH }}
+        token: ${{ secrets.ALL_REPO_CONTENTS_READ_PAT }}  # Empty: the official release
+
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
       with:
@@ -101,15 +113,6 @@ jobs:
           && tar -xzf "prebuilt_dcap_$ver.tar.gz" prebuilt/openssl)
         echo "DCAP prebuilt \`$ver\` ($DCAP_PREBUILT_VERSION): $(grep -oE 'OpenSSL [0-9.]+' "$prebuilt/prebuilt/openssl/inc/openssl/opensslv.h" | head -1)" >> "$GITHUB_STEP_SUMMARY"
 
-        # The public headers need <sgx_dcap_qal_types.h>, which ships with the
-        # Intel(R) SGX SDK from 2.29 onwards.
-        wget -r -l1 -np -nd --accept 'sgx_linux_x64_sdk_*.bin' \
-          https://download.01.org/intel-sgx/latest/linux-latest/distro/ubuntu22.04-server/
-        chmod +x ./sgx_linux_x64_sdk_*.bin
-        ./sgx_linux_x64_sdk_*.bin <<< "yes"
-
-        source ./sgxsdk/environment
-
         make OPENSSL_INCLUDE_DIR="$prebuilt/prebuilt/openssl/inc"
 
     - name: Perform CodeQL Analysis
@@ -124,7 +127,6 @@ jobs:
       with:
         patterns: |
           -external/**/*
-          -sgxsdk/**/*
         input: sarif-results/${{ matrix.sarif-name }}.sarif
         output: sarif-results/${{ matrix.sarif-name }}.sarif
 
