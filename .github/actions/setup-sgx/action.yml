@@ -189,8 +189,11 @@ runs:
           repo=/opt/intel-sgx-ci-repo
           sudo rm -rf "$repo" && sudo mkdir -p "$repo"
           sudo tar --no-same-owner -xzf "${tgz[0]}" -C "$repo"
+          # The bundle's own modes apply to $repo (its root is 0700 when packed from mktemp -d).
+          sudo chmod -R a+rX "$repo"
           cp "$repo/DISCLAIMER.txt" "$RUNNER_TEMP/setup-sgx/pkgs/" 2>/dev/null || true
           debs=("$repo"/*.deb)
+          [ -f "${debs[0]}" ] || { echo "::error::No .deb packages in ${tgz[0]##*/}"; exit 1; }
           [[ ${debs[*]##*/} == *"$VERSION_CODENAME"* ]] \
             || echo "::warning::The CI packages were not built for '$VERSION_CODENAME': ${debs[*]##*/}"
           (cd "$repo" && apt-ftparchive packages . | sudo tee Packages >/dev/null \
