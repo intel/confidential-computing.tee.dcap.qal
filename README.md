@@ -105,7 +105,7 @@ Two integration points let the caller keep control of policy and diagnostics:
 
 License
 -------
-See [License.txt](License.txt) for details.
+See [License.txt](License.txt) for details. Third-party components and their licenses are listed in [ThirdPartyLicenses.txt](ThirdPartyLicenses.txt).
 
 Contributing
 -------
